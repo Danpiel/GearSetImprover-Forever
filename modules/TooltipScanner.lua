@@ -287,6 +287,14 @@ local function ParseRussianLine(l, stats, apiFound)
         elseif l:find("дробящ") or l:find("булав") then stats.WeaponSkillType = "MACE"
         else stats.WeaponSkillType = "ALL" end
     end
+    -- Forever's Feral Combat skill, the weapon skill of Cat and Bear Form: "Повышает силу зверя на 1."
+    -- (not "силу атаки ... в облике зверя", Feral Attack Power)
+    local fws = not l:find("атак") and (l:match("силу зверя.-на " .. RU_NUM) or l:match("сила зверя.-на " .. RU_NUM)
+        or l:match("силы зверя.-на " .. RU_NUM) or l:match("%+" .. RU_NUM .. " к силе зверя"))
+    if fws then
+        Add("WeaponSkill", fws)
+        stats.WeaponSkillType = "FERAL"
+    end
 
     -- Spell power family
     local sp = l:match("урон и силу исцеления.-максимум на " .. RU_NUM)
@@ -1304,6 +1312,11 @@ function GSI_ItemScore:GetParsedStats(itemLink)
                                      or l:match("erhöht%s+[a-zäöüß%-%s]+%+%s*([%d%.,]+)")
                             end
                         end
+                        -- Forever's Feral Combat skill, the weapon skill of Cat and Bear Form:
+                        -- "Increased Feral Combat +1." / "Verbesserter Wilder Kampf +1."
+                        local feralStr = l:match("feral combat%s*%+%s*([%d%.,]+)")
+                                      or l:match("wilde[rnm]? kampf%s*%+%s*([%d%.,]+)")
+                        if feralStr then wsStr = feralStr end
                         if wsStr then
                             local v = CleanNumber(wsStr)
                             if not apiFoundStats.WeaponSkill then
@@ -1311,7 +1324,9 @@ function GSI_ItemScore:GetParsedStats(itemLink)
                             end
                             -- Specific weapon types MUST be checked before general "waffenfertigkeit"
                             -- (e.g. "schusswaffenfertigkeit" / "faustwaffenfertigkeit" contain "waffenfertigkeit")
-                            if l:find("armbrust") or l:find("armbrüste") or l:find("crossbow") then
+                            if feralStr then
+                                stats.WeaponSkillType = "FERAL"
+                            elseif l:find("armbrust") or l:find("armbrüste") or l:find("crossbow") then
                                 stats.WeaponSkillType = "CROSSBOW"
                             elseif l:find("bogen") or l:find("bögen") or l:find("bow") then
                                 stats.WeaponSkillType = "BOW"

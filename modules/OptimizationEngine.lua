@@ -1534,6 +1534,9 @@ function GSI_OptimizationEngine:EvaluateSetup(setup, overrideSpecIndex, override
                 local matches = false
                 if not wsType or wsType == "ALL" then
                     matches = true
+                elseif wsType == "FERAL" then
+                    -- Feral Combat skill: the weapon skill of Cat and Bear Form
+                    matches = (class == "DRUID" and (specIndex == 2 or specIndex == 3))
                 elseif wsType ~= "UNKNOWN" then
                     if RANGED_WEAPON_SKILL_TYPES[wsType] then
                         if rClassID == 2 then

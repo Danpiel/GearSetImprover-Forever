@@ -699,7 +699,10 @@ function GSI_ItemScore:Calculate(itemLink, overrideSpecIndex, overrideWeights, o
             if stat == "WeaponSkill" and stats.WeaponSkillType and stats.WeaponSkillType ~= "ALL" then
                 local subMap = WEAPON_SKILL_SUBCLASS[stats.WeaponSkillType]
                 local matchesWpn = false
-                if subMap then
+                if stats.WeaponSkillType == "FERAL" then
+                    -- Feral Combat skill (Forever): the weapon skill of Cat and Bear Form, whatever is held
+                    matchesWpn = (class == "DRUID" and (specIndex == 2 or specIndex == 3))
+                elseif subMap then
                     if wClassID == 2 and wSubClassID and subMap[wSubClassID] then
                         matchesWpn = true
                     elseif RANGED_WEAPON_SKILL_TYPES[stats.WeaponSkillType] then
