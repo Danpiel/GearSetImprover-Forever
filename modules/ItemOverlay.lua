@@ -156,26 +156,56 @@ end
 -- Ratings
 -- ------------------------------------------------------------
 
-local cache = {}
+-- Ratings are worked out in the background: a rating is a full comparison with the gear worn, and the bags
+-- hold a hundred items or more; after a gear or spec change all of them at once would stall a frame. Rate
+-- returns what is known and queues the rest; the worker rates for at most WORK_MS per frame and repaints the
+-- marks it has made known.
+local cache = {}          -- link -> { delta, base, score }, or false: not comparable (or no data yet)
+local queue, queued = {}, {}
+local WORK_MS = 3
 
-function M:ClearCache()
-    wipe(cache)
-    self:Repaint()
-end
+local worker = CreateFrame("Frame")
+worker:Hide()
 
--- { delta, base, score } of an item against what you wear, false when none
-local function Rate(link)
-    local c = cache[link]
-    if c ~= nil then return c end
-    c = false
+local function Compute(link)
     if GSI_CompareEngine and GSI_CompareEngine.Compare then
         local ok, _, base, score, delta = pcall(GSI_CompareEngine.Compare, GSI_CompareEngine, link)
         if ok and type(delta) == "number" then
-            c = { delta = delta, base = base or 0, score = score or 0 }
+            return { delta = delta, base = base or 0, score = score or 0 }
         end
     end
-    cache[link] = c
-    return c
+    return false
+end
+
+worker:SetScript("OnUpdate", function(self)
+    local start, done = debugprofilestop(), false
+    while #queue > 0 and debugprofilestop() - start < WORK_MS do
+        local link = table.remove(queue)
+        queued[link] = nil
+        cache[link] = Compute(link)
+        done = true
+    end
+    if #queue == 0 then self:Hide() end
+    if done then M:Refresh() end
+end)
+
+function M:ClearCache()
+    wipe(cache)
+    wipe(queue)
+    wipe(queued)
+    self:Refresh()
+end
+
+-- { delta, base, score } of an item against what you wear, false when none, nil while it waits its turn
+local function Rate(link)
+    local c = cache[link]
+    if c ~= nil then return c end
+    if not queued[link] then
+        queued[link] = true
+        queue[#queue + 1] = link
+        worker:Show()
+    end
+    return nil
 end
 
 -- The mark for a rating: "up", "down" or nil, and the number's text
@@ -400,21 +430,23 @@ local function RefreshLoot()
     end
 end
 
-local queued = false
+local refreshQueued = false
+local RefreshEUIMarks -- below
 function M:RefreshNow()
-    queued = false
-    for _, fn in ipairs({ RefreshBags, RefreshBank, RefreshMerchant, RefreshLoot }) do
+    refreshQueued = false
+    for _, fn in ipairs({ RefreshBags, RefreshBank, RefreshMerchant, RefreshLoot, RefreshEUIMarks }) do
         local ok, err = pcall(fn)
         if not ok and GSI_Logger and GSI_Logger.Log then pcall(GSI_Logger.Log, GSI_Logger, "ItemOverlay: " .. tostring(err)) end
     end
     if self.baganatorRefresh then pcall(self.baganatorRefresh) end
 end
 
--- Coalesces the many bag and merchant updates into one pass
+-- Coalesces the many bag and merchant updates, and the worker's progress, into one pass (marks are painted
+-- from known ratings only: a pass never rates anything itself)
 function M:Refresh()
-    if queued then return end
-    queued = true
-    C_Timer.After(0.05, function() M:RefreshNow() end)
+    if refreshQueued then return end
+    refreshQueued = true
+    C_Timer.After(0.1, function() M:RefreshNow() end)
 end
 
 -- ------------------------------------------------------------
@@ -425,20 +457,38 @@ end
 -- ------------------------------------------------------------
 
 local euiMarks = setmetatable({}, { __mode = "k" })
+-- What EllesmereUI last painted on each of its buttons ({ link, bag }): our marks are repainted from it when
+-- ratings come in, without asking EllesmereUI to render its windows again
+local euiSlots = setmetatable({}, { __mode = "k" })
 
 local function IsBankBag(bag)
     local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
     return bag and (bag == (BANK_CONTAINER or -1) or bag > lastBag)
 end
 
+local PaintEUI -- below
+
 local function EUIPaint(btn, data)
-    local host = btn and btn._textOverlay
+    if not btn then return end
+    local s = euiSlots[btn]
+    if not s then s = {}; euiSlots[btn] = s end
+    s.link, s.bag = data and data.itemLink, data and data.bag
+    PaintEUI(btn, s.link, s.bag)
+end
+
+RefreshEUIMarks = function()
+    for btn, s in pairs(euiSlots) do
+        if btn:IsVisible() then PaintEUI(btn, s.link, s.bag) end
+    end
+end
+
+PaintEUI = function(btn, link, bag)
+    local host = btn._textOverlay
     if not host then return end
     local o = euiMarks[btn]
-    local link = data and data.itemLink
     local on = link and M:Get("enabled") and M:Get("euiBags")
         and not (GearSetImproverDB and GearSetImproverDB.enabled == false)
-    if on and IsBankBag(data.bag) and not M:Get("bank") then on = false end
+    if on and IsBankBag(bag) and not M:Get("bank") then on = false end
     local dir, text
     if on then dir, text = Mark(Rate(link)) end
     if not dir then
@@ -503,7 +553,9 @@ local function RegisterBaganator()
             if not M:Get("baganator") or not M:Get("enabled") then return false end
             local link = details and details.itemLink
             if not link then return false end
-            local dir, text = Mark(Rate(link))
+            local r = Rate(link)
+            if r == nil then return nil end -- still being rated: Baganator asks again later
+            local dir, text = Mark(r)
             if not dir then return false end
             Paint(corner, dir, text)
             return true
@@ -567,10 +619,15 @@ local function HookFrames()
     end
 end
 
-local CLEAR_EVENTS = {
-    PLAYER_EQUIPMENT_CHANGED = true, ACTIVE_TALENT_GROUP_CHANGED = true, CHARACTER_POINTS_CHANGED = true,
-    PLAYER_LEVEL_UP = true, PLAYER_TALENT_UPDATE = true, EQUIPMENT_SWAP_FINISHED = true,
-}
+-- Item data comes in dozens at a time: once per burst, ratings that failed for want of it are tried again
+local retryQueued = false
+local function RetryUnrated()
+    retryQueued = false
+    for link, v in pairs(cache) do
+        if v == false then cache[link] = nil end
+    end
+    M:Refresh()
+end
 
 function M:Initialize()
     if self.initialized then return end
@@ -578,11 +635,14 @@ function M:Initialize()
     HookFrames()
     RegisterBaganator()
     RegisterEllesmereBags()
+    -- Gear, talent and weight changes reach the ratings through the score resets (ClearCache hooks above),
+    -- which GearSetImprover.lua runs once per burst after the weights are updated
+    if GSI_ItemScore and GSI_ItemScore.ResetScores then
+        hooksecurefunc(GSI_ItemScore, "ResetScores", function() M:ClearCache() end)
+    end
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "MERCHANT_SHOW", "MERCHANT_UPDATE",
-                         "LOOT_OPENED", "BANKFRAME_OPENED", "GET_ITEM_INFO_RECEIVED", "ADDON_LOADED",
-                         "PLAYER_EQUIPMENT_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED",
-                         "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "EQUIPMENT_SWAP_FINISHED" }) do
+                         "LOOT_OPENED", "BANKFRAME_OPENED", "GET_ITEM_INFO_RECEIVED", "ADDON_LOADED", "PLAYER_LEVEL_UP" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     ev:SetScript("OnEvent", function(_, e, arg1)
@@ -592,17 +652,15 @@ function M:Initialize()
             HookFrames()
             return
         end
-        if CLEAR_EVENTS[e] then
+        if e == "PLAYER_LEVEL_UP" then
             M:ClearCache()
             return
         end
-        -- an item's info arrived: its rating may now be known
         if e == "GET_ITEM_INFO_RECEIVED" then
-            local retry = false
-            for link, v in pairs(cache) do
-                if v == false then cache[link] = nil; retry = true end
+            if not retryQueued then
+                retryQueued = true
+                C_Timer.After(0.3, RetryUnrated)
             end
-            if retry then M:Repaint() end
             return
         end
         M:Refresh()

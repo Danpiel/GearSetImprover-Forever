@@ -75,15 +75,20 @@ SafeRegister("PLAYER_REGEN_ENABLED")
 SafeRegister("SPELLS_CHANGED")
 SafeRegister("SKILL_LINES_CHANGED")
 
+-- One list rebuild per burst (selling all fires a bag and merchant update per item sold)
+local _junkUpdateQueued = false
 _junkEventFrame:SetScript("OnEvent", function(self, event, ...)
-    if GSI_UI.activeTab == "JUNK" and GSI_UI.mainFrame and GSI_UI.mainFrame:IsShown() then
+    if not (GSI_UI.activeTab == "JUNK" and GSI_UI.mainFrame and GSI_UI.mainFrame:IsShown()) then return end
+    if _junkUpdateQueued then return end
+    _junkUpdateQueued = true
+    C_Timer.After(0.2, function()
+        _junkUpdateQueued = false
+        if not (GSI_UI.activeTab == "JUNK" and GSI_UI.mainFrame and GSI_UI.mainFrame:IsShown()) then return end
         local frame = GSI_UI.mainFrame.tabFrames and GSI_UI.mainFrame.tabFrames["JUNK"]
-        if frame then
-            if event == "PLAYER_REGEN_ENABLED" or not (InCombatLockdown and InCombatLockdown()) then
-                GSI_UI:UpdateJunkList(frame)
-            end
+        if frame and not (InCombatLockdown and InCombatLockdown()) then
+            GSI_UI:UpdateJunkList(frame)
         end
-    end
+    end)
 end)
 
 local function _SkinFrame(frame, style, hasTop)

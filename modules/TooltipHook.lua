@@ -990,8 +990,16 @@ function GSI_TooltipHook:Initialize()
     if not self._hooksInstalled then
         self._hooksInstalled = true
 
+        -- A burst of events (a set swap, a respec, SPELLS_CHANGED on zoning) resets the cache once: each reset bumps
+        -- the revision the optimizer's caches follow, so every one of them made all scores start over
+        local resetQueued = false
         local function OnStateInvalidated()
-            GSI_TooltipHook:ResetCache()
+            if resetQueued then return end
+            resetQueued = true
+            C_Timer.After(0.1, function()
+                resetQueued = false
+                GSI_TooltipHook:ResetCache()
+            end)
         end
 
         if hooksecurefunc then

@@ -1410,12 +1410,8 @@ local function EnsureItemInfoListener()
         _itemInfoRefreshPending = true
         local function DoRefresh()
             _itemInfoRefreshPending = false
-            if GSI_ItemScore and GSI_ItemScore.ResetCache then
-                GSI_ItemScore:ResetCache()
-            end
-            if GSI_OptimizationEngine and GSI_OptimizationEngine.ResetCache then
-                GSI_OptimizationEngine:ResetCache()
-            end
+            -- No resets here: any item data (chat links, the auction house, the Recommendations list) used to
+            -- throw away every score and parsed stat; ItemData.lua resets only when a kept sum lacked the item.
             if GSI_UI.mainFrame and GSI_UI.mainFrame:IsShown() and GSI_UI.RefreshPanel then
                 pcall(GSI_UI.RefreshPanel, GSI_UI)
             end
@@ -1424,7 +1420,7 @@ local function EnsureItemInfoListener()
             end
         end
         if C_Timer and C_Timer.After then
-            C_Timer.After(0.08, DoRefresh)
+            C_Timer.After(0.3, DoRefresh)
         else
             DoRefresh()
         end

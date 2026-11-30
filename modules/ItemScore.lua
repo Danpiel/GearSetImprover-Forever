@@ -67,6 +67,16 @@ function GSI_ItemScore:ResetCache()
     end
 end
 
+-- Gear and talent changes: the scores depend on them, an item's parsed stats do not (they come from its link
+-- alone, and parsing them means a hidden tooltip scan per item). Settings changes use ResetCache.
+function GSI_ItemScore:ResetScores()
+    ScoreCache = {}
+    PlayerTotalsCache = {}
+    if GSI_TooltipCache and GSI_TooltipCache.Invalidate then
+        GSI_TooltipCache:Invalidate()
+    end
+end
+
 -- ============================================================
 -- Safe Number Probe for Modern WoW Secret Values (11.0+, 12.0+)
 -- Protects against secret numbers returned by protected combat APIs

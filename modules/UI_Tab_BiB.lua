@@ -43,6 +43,14 @@ function GSI_UI:ScheduleOptimization(delay, force)
         return
     end
 
+    -- Only the window shows the result, and opening it scans anyway: with it closed (gear swaps, talents) the
+    -- last result is just marked stale instead of scanning the bags in the background
+    local mf = GSI_UI.mainFrame
+    if not force and not (mf and mf:IsShown()) then
+        GSI_UI.scanStale = true
+        return
+    end
+
     if GSI_UI.optTimer then
         if type(GSI_UI.optTimer) == "table" and GSI_UI.optTimer.Cancel then
             pcall(function() GSI_UI.optTimer:Cancel() end)
@@ -116,12 +124,15 @@ function GSI_UI:RunOptimization(onComplete)
     GSI_UI.isOptimizing = true
     GSI_UI.needsReoptimization = false
 
-    -- Invalidate caches before scanning so newly equipped items are re-evaluated reliably
-    if GSI_ItemScore and GSI_ItemScore.ResetCache then
-        GSI_ItemScore:ResetCache()
-    end
-    if GSI_OptimizationEngine and GSI_OptimizationEngine.ResetCache then
-        GSI_OptimizationEngine:ResetCache()
+    -- Gear, talent, weight and item-data changes reset the caches themselves; only a scan the player asks for
+    -- starts from nothing (so a click always re-reads everything)
+    if GSI_UI._scanRequestedByUser then
+        if GSI_ItemScore and GSI_ItemScore.ResetCache then
+            GSI_ItemScore:ResetCache()
+        end
+        if GSI_OptimizationEngine and GSI_OptimizationEngine.ResetCache then
+            GSI_OptimizationEngine:ResetCache()
+        end
     end
 
     local staleGen = GSI_UI._staleGen or 0

@@ -186,7 +186,9 @@ local function Collect(slot, st)
                 if kindOK and not (e.src and #e.src > 0 and src and #src == 0) then
                     local usable = true
                     if GSI_OptimizationEngine and GSI_OptimizationEngine.IsItemUsableForPlayer then
-                        local ok, u = pcall(GSI_OptimizationEngine.IsItemUsableForPlayer, GSI_OptimizationEngine, "item:" .. id, nil, nil, true)
+                        -- armor, weapon and shield rules only: the tooltip check runs in the GSI comparison, a few
+                        -- items per frame (a scan here for every item of the slot stalled the game)
+                        local ok, u = pcall(GSI_OptimizationEngine.IsItemUsableForPlayer, GSI_OptimizationEngine, "item:" .. id, nil, nil, true, true)
                         usable = (not ok) or u ~= false
                     end
                     if usable then
@@ -357,23 +359,39 @@ function GSI_UI:DrawRecommendations(parent)
     scroll:SetScrollChild(child)
     parent.scroll, parent.child, parent.rows = scroll, child, {}
 
-    -- Item data arriving, gear and spec changes: the open tab follows
+    -- One redraw for a burst of events (item data comes in dozens at a time): recollect when the scores changed
+    local updateQueued, recollectQueued = false, false
+    local function QueueUpdate(recollect)
+        if recollect then recollectQueued = true end
+        if updateQueued then return end
+        updateQueued = true
+        C_Timer.After(0.15, function()
+            updateQueued = false
+            local re = recollectQueued
+            recollectQueued = false
+            if parent:IsVisible() then GSI_UI:UpdateRecommendations(parent, re) elseif re then parent.dirty = true end
+        end)
+    end
+
+    -- Item data arriving, the level: the open tab follows. Gear, talent and weight changes come through the score
+    -- resets below (GearSetImprover.lua and ItemData.lua reset once per burst, after the weights are updated).
     local ev = CreateFrame("Frame", nil, parent)
-    for _, e in ipairs({ "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED",
-                         "CHARACTER_POINTS_CHANGED", "PLAYER_LEVEL_UP" }) do
+    for _, e in ipairs({ "GET_ITEM_INFO_RECEIVED", "PLAYER_LEVEL_UP" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     ev:SetScript("OnEvent", function(_, e)
-        if not parent:IsVisible() then
-            if e ~= "GET_ITEM_INFO_RECEIVED" then ClearScores(); parent.dirty = true end
-            return
+        if e == "GET_ITEM_INFO_RECEIVED" then
+            if parent:IsVisible() then QueueUpdate(false) end
+        else
+            ClearScores()
+            QueueUpdate(true)
         end
-        if e ~= "GET_ITEM_INFO_RECEIVED" then ClearScores() end
-        GSI_UI:UpdateRecommendations(parent, e ~= "GET_ITEM_INFO_RECEIVED")
     end)
-    if GSI_ItemScore and GSI_ItemScore.ResetCache and not GSI_UI._recsHooked then
+    if not GSI_UI._recsHooked then
         GSI_UI._recsHooked = true
-        hooksecurefunc(GSI_ItemScore, "ResetCache", function() ClearScores(); parent.dirty = true end)
+        local function ScoresChanged() ClearScores(); QueueUpdate(true) end
+        if GSI_ItemScore and GSI_ItemScore.ResetCache then hooksecurefunc(GSI_ItemScore, "ResetCache", ScoresChanged) end
+        if GSI_ItemScore and GSI_ItemScore.ResetScores then hooksecurefunc(GSI_ItemScore, "ResetScores", ScoresChanged) end
     end
 end
 

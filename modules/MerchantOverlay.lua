@@ -493,9 +493,15 @@ merchantWatcher:SetScript("OnEvent", function(self, event)
             GSI_UI.merchantOverlay._userClosed = false
         end
     elseif event == "BAG_UPDATE_DELAYED" then
-        if MerchantFrame and MerchantFrame:IsShown() and not (GearSetImproverDB and GearSetImproverDB.merchantOverlayEnabled == false) then
-            GSI_UI:UpdateMerchantPanel()
-        end
+        -- one rebuild per burst: selling all changes the bags once per item sold
+        if self.updateQueued then return end
+        self.updateQueued = true
+        C_Timer.After(0.2, function()
+            self.updateQueued = false
+            if MerchantFrame and MerchantFrame:IsShown() and not (GearSetImproverDB and GearSetImproverDB.merchantOverlayEnabled == false) then
+                GSI_UI:UpdateMerchantPanel()
+            end
+        end)
     end
 end)
 

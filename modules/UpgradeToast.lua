@@ -2670,8 +2670,11 @@ function GSI_UpgradeToast:Initialize()
     end
 
     local eventFrame = CreateFrame("Frame")
-    eventFrame:RegisterEvent("BAG_UPDATE")
-    pcall(function() eventFrame:RegisterEvent("BAG_UPDATE_DELAYED") end)
+    -- BAG_UPDATE_DELAYED comes once a burst of bag changes is over; BAG_UPDATE (one per bag, many per second while
+    -- looting or selling) only where the client lacks it
+    if not pcall(function() eventFrame:RegisterEvent("BAG_UPDATE_DELAYED") end) then
+        eventFrame:RegisterEvent("BAG_UPDATE")
+    end
     eventFrame:RegisterEvent("CHAT_MSG_LOOT")
     eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
     eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")

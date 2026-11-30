@@ -134,9 +134,23 @@ end
 -- ---------------------------------------------------------------
 local talentRefreshPending = false
 local equipRefreshPending = false
+local equipResetPending = false
 
 local function DispatchTalentRefresh()
     talentRefreshPending = false
+    -- One reset for a burst of talent events (a respec or an import fires dozens of TRAIT_NODE_CHANGED)
+    if GSI_TalentIntegration and GSI_TalentIntegration.Invalidate then
+        pcall(GSI_TalentIntegration.Invalidate, GSI_TalentIntegration)
+    end
+    if GSI_StatWeights and GSI_StatWeights.InvalidateCache then
+        pcall(GSI_StatWeights.InvalidateCache, GSI_StatWeights)
+    end
+    if GSI_ItemScore and GSI_ItemScore.ResetScores then
+        pcall(GSI_ItemScore.ResetScores, GSI_ItemScore)
+    end
+    if GSI_OptimizationEngine and GSI_OptimizationEngine.ResetCache then
+        pcall(GSI_OptimizationEngine.ResetCache, GSI_OptimizationEngine)
+    end
     if GSI_UI and GSI_UI.UpdateSpecButton then
         pcall(GSI_UI.UpdateSpecButton, GSI_UI)
     end
@@ -238,22 +252,11 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
     if event == "CHARACTER_POINTS_CHANGED" or event == "PLAYER_TALENT_UPDATE"
        or event == "TRAIT_NODE_CHANGED" or event == "TRAIT_CONFIG_UPDATED"
        or event == "TRAIT_TREE_CURRENCY_INFO_UPDATED" or event == "ACTIVE_TALENT_GROUP_CHANGED" then
-        if GSI_TalentIntegration and GSI_TalentIntegration.Invalidate then
-            pcall(GSI_TalentIntegration.Invalidate, GSI_TalentIntegration)
-        end
-        if GSI_StatWeights and GSI_StatWeights.InvalidateCache then
-            pcall(GSI_StatWeights.InvalidateCache, GSI_StatWeights)
-        end
-        if GSI_ItemScore and GSI_ItemScore.ResetCache then
-            pcall(GSI_ItemScore.ResetCache, GSI_ItemScore)
-        end
-        if GSI_OptimizationEngine and GSI_OptimizationEngine.ResetCache then
-            pcall(GSI_OptimizationEngine.ResetCache, GSI_OptimizationEngine)
-        end
+        -- the caches are reset once, in DispatchTalentRefresh, for the whole burst
         if C_Timer and C_Timer.After then
             if not talentRefreshPending then
                 talentRefreshPending = true
-                C_Timer.After(0.05, DispatchTalentRefresh)
+                C_Timer.After(0.3, DispatchTalentRefresh)
             end
         else
             DispatchTalentRefresh()
@@ -271,17 +274,26 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
 
     -- ===== EQUIPMENT CHANGED =====
     if event == "PLAYER_EQUIPMENT_CHANGED" or event == "EQUIPMENT_SWAP_FINISHED" then
-        if GSI_UpgradeToast and GSI_UpgradeToast.CheckIfCurrentEquipped then
-            pcall(GSI_UpgradeToast.CheckIfCurrentEquipped, GSI_UpgradeToast)
-        end
-        if GSI_ItemScore and GSI_ItemScore.ResetCache then
-            GSI_ItemScore:ResetCache()
-        end
-        if GSI_OptimizationEngine and GSI_OptimizationEngine.ResetCache then
-            GSI_OptimizationEngine:ResetCache()
-        end
-        if GSI_SetBonus and GSI_SetBonus.UpdateEquippedSets then
-            pcall(GSI_SetBonus.UpdateEquippedSets, GSI_SetBonus)
+        -- A set swap fires one event per slot: the resets run once for the burst (scores only: an item's parsed
+        -- stats do not depend on the gear worn)
+        if not equipResetPending then
+            equipResetPending = true
+            local function Reset()
+                equipResetPending = false
+                if GSI_UpgradeToast and GSI_UpgradeToast.CheckIfCurrentEquipped then
+                    pcall(GSI_UpgradeToast.CheckIfCurrentEquipped, GSI_UpgradeToast)
+                end
+                if GSI_ItemScore and GSI_ItemScore.ResetScores then
+                    pcall(GSI_ItemScore.ResetScores, GSI_ItemScore)
+                end
+                if GSI_OptimizationEngine and GSI_OptimizationEngine.ResetCache then
+                    pcall(GSI_OptimizationEngine.ResetCache, GSI_OptimizationEngine)
+                end
+                if GSI_SetBonus and GSI_SetBonus.UpdateEquippedSets then
+                    pcall(GSI_SetBonus.UpdateEquippedSets, GSI_SetBonus)
+                end
+            end
+            if C_Timer and C_Timer.After then C_Timer.After(0.05, Reset) else Reset() end
         end
 
         if not (GSI_UI and GSI_UI.isEquippingAll) then

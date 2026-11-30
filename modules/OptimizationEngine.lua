@@ -209,6 +209,17 @@ local function IsRedUnmetRequirementLine(fontString, ignoreLevel)
     return not isLevel
 end
 
+-- link:ignoreLevel -> whether its tooltip shows an unmet requirement; cleared when those can change
+local RequirementCache = {}
+do
+    local f = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_LEVEL_UP", "SKILL_LINES_CHANGED", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB",
+                         "UPDATE_FACTION", "TRADE_SKILL_LIST_UPDATE" }) do
+        pcall(f.RegisterEvent, f, e)
+    end
+    f:SetScript("OnEvent", function() RequirementCache = {} end)
+end
+
 -- Checks tooltip text for red requirement lines (e.g. untrained weapon skill, level too low, class restriction)
 local function HasUnmetRequirements(link, bag, slot, ignoreLevel)
     local tip = EnsureOptScanTooltip()
@@ -546,8 +557,10 @@ function GSI_OptimizationEngine:SetIgnoreLevelRequirement(enabled)
     end
 end
 
--- Checks if an item can be equipped by the player (class, level, armor type, weapon skill, tooltip requirements)
-function GSI_OptimizationEngine:IsItemUsableForPlayer(link, bag, slot, ignoreLevel)
+-- Checks if an item can be equipped by the player (class, level, armor type, weapon skill, tooltip requirements).
+-- staticOnly: armor, weapon and shield rules only, without the hidden tooltip scan (for long lists; the full
+-- check runs when an item of them is compared).
+function GSI_OptimizationEngine:IsItemUsableForPlayer(link, bag, slot, ignoreLevel, staticOnly)
     if not link or link == "" then return false end
     ignoreLevel = ignoreLevel or self:IgnoresLevelRequirement()
 
@@ -609,8 +622,17 @@ function GSI_OptimizationEngine:IsItemUsableForPlayer(link, bag, slot, ignoreLev
         end
     end
 
-    -- Live tooltip check: detects untrained weapon skills, class restrictions, or unmet requirements
-    if HasUnmetRequirements(link, bag, slot, ignoreLevel) then
+    -- Live tooltip check: detects untrained weapon skills, class restrictions, or unmet requirements. A hidden
+    -- tooltip scan per item: its answer is kept per link until the level, skills, spells or reputations change
+    -- (and not while the item has no data, when the tooltip is still empty).
+    if staticOnly then return true end
+    local key = link .. (ignoreLevel and ":1" or ":0")
+    local unmet = RequirementCache[key]
+    if unmet == nil then
+        unmet = HasUnmetRequirements(link, bag, slot, ignoreLevel) and true or false
+        if GetItemInfo(link) then RequirementCache[key] = unmet end
+    end
+    if unmet then
         return false
     end
 
@@ -944,7 +966,7 @@ local function GetItemSetupEntry(link, specIndex, effectiveMode, slotID, class, 
         -- No item data in the client yet (GetItemInfoInstant knows the slot, not the stats): its score would be
         -- empty. Ask for it, mark the entry incomplete and cache nothing (ItemData.lua resets the caches once
         -- the data arrives).
-        if GSI_ItemData and GSI_ItemData.IsReady then GSI_ItemData:IsReady(link) end
+        if GSI_ItemData and GSI_ItemData.IsReady then GSI_ItemData:IsReady(link, true) end
         zeroEntry.incomplete = true
         return zeroEntry
     end
@@ -1787,7 +1809,46 @@ local function BuildCandidatePool(candidates, maxBase, maxCopies, filterFn)
 end
 
 -- Runs Best-in-Bag optimization across bags and equipped gear
+-- The bag scan runs as a coroutine, OPT_SLICE_MS per frame: dozens to hundreds of setups are scored (ring and
+-- weapon pairs, several passes), which in one frame stalled the game. OptStep, after each setup scored, yields
+-- once the frame's slice is used; it never yields inside EvaluateSetup or a pcall (Lua 5.1 cannot).
+local OPT_SLICE_MS = 8
+local optSlices = setmetatable({}, { __mode = "k" }) -- running optimizer coroutine -> its slice's start
+
+local function OptStep()
+    local co = coroutine.running()
+    local start = co and optSlices[co]
+    if start and debugprofilestop() - start > OPT_SLICE_MS then
+        coroutine.yield()
+    end
+end
+
 function GSI_OptimizationEngine:OptimizeBagGearAsync(onProgress, onComplete, overrideSpecIndex, overrideMode)
+    local engine = self
+    local co = coroutine.create(function()
+        engine:_OptimizeBagGear(onProgress, onComplete, overrideSpecIndex, overrideMode)
+    end)
+    local function Resume()
+        optSlices[co] = debugprofilestop()
+        local ok, err = coroutine.resume(co)
+        optSlices[co] = nil
+        if not ok then
+            -- after the first slice no caller's pcall is around: report and let a new scan start
+            if GSI_UI then GSI_UI.isOptimizing = false end
+            local bib = GSI_UI and GSI_UI.bibFrame
+            if bib and bib.optBtn then bib.optBtn:Enable(); bib.optBtn:SetText(GSI_L["Optimize Gear"]) end
+            if GSI_Logger and GSI_Logger.Log then pcall(GSI_Logger.Log, GSI_Logger, "Optimization error: " .. tostring(err)) end
+            geterrorhandler()(err)
+            return
+        end
+        if coroutine.status(co) ~= "dead" then
+            C_Timer.After(0, Resume)
+        end
+    end
+    Resume()
+end
+
+function GSI_OptimizationEngine:_OptimizeBagGear(onProgress, onComplete, overrideSpecIndex, overrideMode)
     self.isStopped = false
     SyncCacheRevision()
 
@@ -1914,6 +1975,7 @@ function GSI_OptimizationEngine:OptimizeBagGearAsync(onProgress, onComplete, ove
             end
 
             local newScore = self:EvaluateSetup(testSetup, specIndex, modeVal)
+            OptStep()
             if newScore > bestPairScore + 1e-6 then
                 bestPairScore = newScore
                 bestPair11 = obj11
@@ -2117,6 +2179,7 @@ function GSI_OptimizationEngine:OptimizeBagGearAsync(onProgress, onComplete, ove
             end
 
             local newScore = self:EvaluateSetup(testSetup, specIndex, modeVal)
+            OptStep()
             if newScore > bestPairScore + 1e-6 then
                 bestPairScore = newScore
                 bestPairMH = objMH
@@ -2208,6 +2271,7 @@ function GSI_OptimizationEngine:OptimizeBagGearAsync(onProgress, onComplete, ove
                             if not self:HasUniqueConflict(cand.link, testSetup, slotID, cand.equipLoc) then
                                 testSetup[slotID] = { link = cand.link, source = "bag", bag = cand.bag, slot = cand.slot, sourceID = sKey }
                                 local newScore = self:EvaluateSetup(testSetup, specIndex, modeVal)
+                                OptStep()
                                 if newScore > bestCandScore + 1e-6 then
                                     bestCandScore = newScore
                                     bestCand = cand
@@ -2261,6 +2325,7 @@ function GSI_OptimizationEngine:OptimizeBagGearAsync(onProgress, onComplete, ove
                             finalTestSetup[INVSLOT_OFFHAND] = nil
                         end
                         local newScore = self:EvaluateSetup(finalTestSetup, specIndex, modeVal)
+                        OptStep()
                         finalTestSetup[slotID] = prevObj
                         finalTestSetup[INVSLOT_OFFHAND] = prevOH
                         if newScore > bestLockedScore + 0.01 then
