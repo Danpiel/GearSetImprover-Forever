@@ -1,0 +1,121 @@
+// Reads Wowhead (English) effect texts into stat tables for LibForeverItemData.
+'use strict';
+
+const SCHOOLS = { fire: 'Fire', frost: 'Frost', nature: 'Nature', shadow: 'Shadow', arcane: 'Arcane', holy: 'Holy' };
+const PRIMARY = { stamina: 'Stamina', strength: 'Strength', agility: 'Agility', intellect: 'Intellect', spirit: 'Spirit' };
+const NUM = '(\\d+(?:\\.\\d+)?)';
+
+// Stat phrases found anywhere in a sentence: [regex, (match) => { stat: value }]
+const PHRASES = [
+  [/\+(\d+) All Resistances/i, m => Object.fromEntries(['Fire', 'Nature', 'Frost', 'Shadow', 'Arcane'].map(s => [s + 'Resist', +m[1]]))],
+  [/increases (?:your )?resistance to all schools of magic by (\d+)/i, m => Object.fromEntries(['Fire', 'Nature', 'Frost', 'Shadow', 'Arcane'].map(s => [s + 'Resist', +m[1]]))],
+  [/\+(\d+) (Fire|Frost|Nature|Shadow|Arcane) Resistance/i, m => ({ [SCHOOLS[m[2].toLowerCase()] + 'Resist']: +m[1] })],
+  [/increases (?:your )?(fire|frost|nature|shadow|arcane) resistance by (\d+)/i, m => ({ [SCHOOLS[m[1].toLowerCase()] + 'Resist']: +m[2] })],
+  [/increases healing done by up to (\d+) and damage done by up to (\d+) for all magical spells and effects/i, m => ({ HealingPower: +m[1], SpellPower: +m[2] })],
+  [/increases damage and healing done by magical spells and effects by up to (\d+)/i, m => ({ SpellPower: +m[1] })],
+  [/increases (?:your )?spell damage (?:and healing )?by up to (\d+)/i, m => ({ SpellPower: +m[1] })],
+  [/increases healing done by (?:magical )?spells and effects by up to (\d+)/i, m => ({ HealingPower: +m[1] })],
+  [/increases damage done by (fire|frost|nature|shadow|arcane|holy) spells and effects by up to (\d+)/i, m => ({ [SCHOOLS[m[1].toLowerCase()] + 'SpellPower']: +m[2] })],
+  [/\+(\d+) ranged attack power/i, m => ({ RangedAttackPower: +m[1] })],
+  [/increases (?:your )?ranged attack power by (\d+)/i, m => ({ RangedAttackPower: +m[1] })],
+  [/\+(\d+) attack power in cat, bear, dire bear(?:,)? and moonkin forms only/i, m => ({ FeralAttackPower: +m[1] })],
+  [/\+(\d+) attack power(?! (?:against|when fighting))/i, m => ({ AttackPower: +m[1] })],
+  [/increases (?:your )?(?:melee and ranged )?attack power by (\d+)(?! (?:against|when fighting))/i, m => ({ AttackPower: +m[1] })],
+  [/\+(\d+) (stamina|strength|agility|intellect|spirit)\b/i, m => ({ [PRIMARY[m[2].toLowerCase()]]: +m[1] })],
+  [/increased (stamina|strength|agility|intellect|spirit) \+(\d+)/i, m => ({ [PRIMARY[m[1].toLowerCase()]]: +m[2] })],
+  [/increases (?:your )?(stamina|strength|agility|intellect|spirit) by (\d+)(?!%)/i, m => ({ [PRIMARY[m[1].toLowerCase()]]: +m[2] })],
+  [/restores (\d+) mana per 5 sec/i, m => ({ MP5: +m[1] })],
+  [/\+(\d+) mana every 5 sec/i, m => ({ MP5: +m[1] })],
+  [/restores (\d+) health per 5 sec/i, m => ({ HP5: +m[1] })],
+  [/\+(\d+) health every 5 sec/i, m => ({ HP5: +m[1] })],
+  [new RegExp('improves your chance to hit(?: with (?:spells|melee attacks|ranged attacks|all spells and attacks))? by ' + NUM + '%', 'i'), m => ({ Hit: +m[1] })],
+  [new RegExp('improves your chance to get a critical strike(?: with (?:spells|melee attacks|ranged attacks|all spells and attacks))? by ' + NUM + '%', 'i'), m => ({ Crit: +m[1] })],
+  [new RegExp('increases (?:your )?(?:melee and ranged |spell )?critical strike chance(?: with (?:spells and attacks|spells|attacks|melee attacks))? by ' + NUM + '%', 'i'), m => ({ Crit: +m[1] })],
+  [new RegExp('increases your chance to dodge an attack by ' + NUM + '%', 'i'), m => ({ Dodge: +m[1] })],
+  [new RegExp('increases your chance to parry an attack by ' + NUM + '%', 'i'), m => ({ Parry: +m[1] })],
+  [new RegExp('increases your chance to block attacks with a shield by ' + NUM + '%', 'i'), m => ({ Block: +m[1] })],
+  [/increases the block value of your shield by (\d+)/i, m => ({ BlockValue: +m[1] })],
+  [/increased defense \+(\d+)/i, m => ({ Defense: +m[1] })],
+  [/\+(\d+) defense/i, m => ({ Defense: +m[1] })],
+  [/increases (?:your )?defense (?:skill )?by (\d+)/i, m => ({ Defense: +m[1] })],
+  [new RegExp('increases your (?:melee and ranged )?attack (?:speed )?and casting speed by ' + NUM + '%', 'i'), m => ({ Haste: +m[1] })],
+  [new RegExp('increases (?:your )?(?:melee |attack |casting |spell casting )?(?:attack )?speed by ' + NUM + '%', 'i'), m => ({ Haste: +m[1] })],
+  [/decreases the magical resistances of your spell targets by (\d+)/i, m => ({ SpellPenetration: +m[1] })],
+  [new RegExp('reduces the chance for your (?:melee )?attacks to be dodged or parried by ' + NUM + '%', 'i'), m => ({ AvoidanceReduction: +m[1] })],
+  [/your attacks ignore (\d+) of (?:the target's|your opponent's) armor/i, m => ({ ArmorPenetration: +m[1] })],
+  [/\+(\d+) armor\b/i, m => ({ Armor: +m[1] })],
+  [/increases (?:your )?armor (?:value )?by (\d+)(?!%)/i, m => ({ Armor: +m[1] })],
+  [/increased armor \+?(\d+)/i, m => ({ Armor: +m[1] })],
+];
+
+function Clean(text) {
+  return String(text).replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '')
+    .replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
+// All stat phrases in one sentence, or null
+function Stats(text) {
+  const out = {};
+  let rest = ' ' + text + ' ';
+  let any = false;
+  for (const [re, fn] of PHRASES) {
+    const m = rest.match(re);
+    if (!m) continue;
+    for (const [k, v] of Object.entries(fn(m))) out[k] = (out[k] || 0) + v;
+    rest = rest.replace(m[0], ' ');
+    any = true;
+  }
+  return any ? out : null;
+}
+
+function Seconds(n, unit) {
+  n = +n;
+  unit = (unit || '').toLowerCase();
+  if (unit.startsWith('hour') || unit.startsWith('hr')) return n * 3600;
+  if (unit.startsWith('min')) return n * 60;
+  return n;
+}
+
+// An item effect line ("Equip: ...", "Use: ...", "Chance on hit: ...") ->
+// { kind, trigger, stats, duration, cooldown, chance, icd }
+function Effect(line) {
+  const t = Clean(line);
+  let m = t.match(/^(Equip|Use|Chance on hit):\s*(.*)$/i);
+  if (!m) return null;
+  const head = m[1].toLowerCase();
+  let body = m[2];
+  const e = { text: t };
+  m = body.match(/\((\d+(?:\.\d+)?) (Sec|Secs|Min|Mins|Hour|Hours|Hr|Hrs) Cooldown\)\s*$/i);
+  if (m) { e.cooldown = Seconds(m[1], m[2]); body = body.slice(0, m.index).trim(); }
+  if (head === 'use') e.kind = 'use';
+  else if (head === 'chance on hit') { e.kind = 'proc'; e.trigger = 'hit'; }
+  else {
+    // "Equip: Chance on hit to ...", "Your spells have a chance to ...", "When struck ..."
+    if (/chance on (?:melee )?hit|chance on (?:melee or ranged )?attack|your (?:melee and ranged )?attacks have a chance|chance when hitting/i.test(body)) { e.kind = 'proc'; e.trigger = 'hit'; }
+    else if (/(?:spells?|spellcasts?|casting) (?:have|has|gives?) a (?:\d+% )?chance|chance on spell ?cast|when you cast|chance to .* when you cast/i.test(body)) { e.kind = 'proc'; e.trigger = 'cast'; }
+    else if (/when struck|when hit|struck in (?:melee )?combat/i.test(body)) { e.kind = 'proc'; e.trigger = 'struck'; }
+    else e.kind = 'equip';
+  }
+  m = body.match(/(\d+(?:\.\d+)?)% chance/i);
+  if (m) e.chance = +m[1];
+  m = body.match(/(\d+(?:\.\d+)?) procs? per minute/i);
+  if (m) e.ppm = +m[1];
+  m = body.match(/for (\d+(?:\.\d+)?) (sec|secs|seconds|min|mins|minutes)\b/i);
+  if (m) e.duration = Seconds(m[1], m[2]);
+  m = body.match(/(?:can only occur|cannot occur more than) once every (\d+(?:\.\d+)?) (sec|min)/i);
+  if (m) e.icd = Seconds(m[1], m[2]);
+  const s = Stats(body);
+  if (s) e.stats = s;
+  return e;
+}
+
+// A set bonus text: stats only when the whole text is a stat bonus
+function SetBonus(text) {
+  const t = Clean(text).replace(/\.$/, '');
+  // Effects that are not lasting stats: procs, timed, conditional, pet
+  if (/\d+(?:\.\d+)?% chance|chance on|chance to (?!hit|get)|when struck|when you|for \d+ (?:sec|min)|against|while|if you|your next|pet/i.test(t)) return null;
+  return Stats(t);
+}
+
+module.exports = { Clean, Stats, Effect, SetBonus };

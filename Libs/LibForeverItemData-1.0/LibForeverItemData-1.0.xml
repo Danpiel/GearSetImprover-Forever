@@ -1,0 +1,5 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="LibForeverItemData-1.0.lua"/>
+    <Script file="Data\Sets.lua"/>
+    <Script file="Data\Trinkets.lua"/>
+</Ui>

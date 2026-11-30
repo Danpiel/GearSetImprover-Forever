@@ -384,7 +384,7 @@ local _setNameCache = {}
 
 -- The sets above by their item set ID (Wowhead, WoW Forever: the original ID
 -- and the Forever rework's), so an item's set is known in any client
--- language. Other sets take their bonuses from SetBonusData.lua (Wowhead).
+-- language. Other sets take their bonuses from LibForeverItemData (Wowhead).
 local SET_ID_CANON = {
     [189] = "Battlegear of Valor", [1682] = "Battlegear of Valor",
     [184] = "Shadowcraft Armor", [1677] = "Shadowcraft Armor",
@@ -424,15 +424,21 @@ GSI_SetBonus._dbDefs = {}
 local function SetFromID(itemSetID, localName)
     local canon = SET_ID_CANON[itemSetID]
     if canon and GSI_SetBonus.Sets[canon] then return canon end
-    local db = GSI_SetBonusDB and GSI_SetBonusDB[itemSetID]
-    if db and db.t then
-        local key = (localName and localName ~= "") and localName or db.name
-        if not GSI_SetBonus.Sets[key] and not GSI_SetBonus._dbDefs[key] then
-            GSI_SetBonus._dbDefs[key] = { type = "wowhead", setID = itemSetID, thresholds = db.t }
+    -- Every other set: LibForeverItemData (Wowhead, WoW Forever)
+    local LFID = LibStub and LibStub("LibForeverItemData-1.0", true)
+    local set = LFID and LFID:GetSet(itemSetID)
+    if not set then return nil end
+    local key = (localName and localName ~= "") and localName or LFID:GetSetName(itemSetID) or ("Set " .. itemSetID)
+    if not GSI_SetBonus.Sets[key] and not GSI_SetBonus._dbDefs[key] then
+        local thresholds = {}
+        for _, b in ipairs(set.bonuses or {}) do
+            if b.stats then
+                thresholds[b.pieces] = LFID.AddStats(thresholds[b.pieces] or {}, b.stats)
+            end
         end
-        return key
+        GSI_SetBonus._dbDefs[key] = { type = "wowhead", setID = itemSetID, thresholds = thresholds }
     end
-    return nil
+    return key
 end
 
 -- ------------------------------------------------------------

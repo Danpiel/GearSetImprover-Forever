@@ -10,6 +10,9 @@
 ## AddonCompartmentFunc: GearSetImprover_OnAddonCompartmentClick
 ## OptionalDeps: Ace3, EllesmereUI
 
+Libs\LibStub\LibStub.lua
+Libs\LibForeverItemData-1.0\LibForeverItemData-1.0.xml
+
 Locales\Locales.lua
 Locales\ruRU\Macros.lua
 Locales\ruRU\Settings.lua
