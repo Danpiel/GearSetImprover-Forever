@@ -2,6 +2,15 @@
 ## Title: GearSetImprover |cff00ff00Forever|r
 ## Notes: Stat-Weight Engine, Best-in-Bag Optimizer, Upgrade Toast, Macro Manager & Clean-up for WoW: Forever 1.60.1
 ## Notes-ruRU: Веса характеристик, лучшее в сумках, уведомления об улучшениях, макросы и очистка для WoW: Forever 1.60.1
+## Notes-deDE: Wertegewichtung, Bestes aus den Taschen, Verbesserungshinweise, Makros und Aufräumen für WoW: Forever 1.60.1
+## Notes-frFR: Pondération des caractéristiques, meilleur équipement des sacs, alertes d'amélioration, macros et nettoyage pour WoW: Forever 1.60.1
+## Notes-esES: Pesos de características, lo mejor de las bolsas, avisos de mejoras, macros y limpieza para WoW: Forever 1.60.1
+## Notes-esMX: Pesos de características, lo mejor de las bolsas, avisos de mejoras, macros y limpieza para WoW: Forever 1.60.1
+## Notes-ptBR: Pesos de atributos, o melhor das bolsas, avisos de melhorias, macros e limpeza para WoW: Forever 1.60.1
+## Notes-itIT: Pesi delle statistiche, il meglio delle borse, avvisi di miglioramento, macro e pulizia per WoW: Forever 1.60.1
+## Notes-koKR: 능력치 가중치, 가방 최적 장비, 업그레이드 알림, 매크로 및 정리 - WoW: Forever 1.60.1
+## Notes-zhCN: 属性权重、背包最佳装备、升级提示、宏与清理 - WoW: Forever 1.60.1
+## Notes-zhTW: 屬性權重、背包最佳裝備、升級提示、巨集與清理 - WoW: Forever 1.60.1
 ## Author: GSI Team
 ## Version: 1.5.1
 ## X-Curse-Project-ID: 1711424
@@ -20,6 +29,14 @@ Locales\ruRU\Settings.lua
 Locales\ruRU\Window.lua
 Locales\ruRU\Bags.lua
 Locales\ruRU\Scores.lua
+Locales\deDE\Strings.lua
+Locales\frFR\Strings.lua
+Locales\esES\Strings.lua
+Locales\ptBR\Strings.lua
+Locales\itIT\Strings.lua
+Locales\koKR\Strings.lua
+Locales\zhCN\Strings.lua
+Locales\zhTW\Strings.lua
 
 modules\Logger.lua
 modules\Config.lua

@@ -25,6 +25,10 @@ local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo or functio
 local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant or function() return nil end
 local GetItemStatsFn = (C_Item and C_Item.GetItemStats) or _G.GetItemStats
 
+-- Item stats by ID for clients in a language the text parsers do not read
+local LFID = LibStub and LibStub("LibForeverItemData-1.0", true)
+local TEXT_PARSED_LOCALES = { enUS = true, enGB = true, deDE = true, ruRU = true }
+
 local EQUIP_SLOTS_ALL = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 local RESIST_MAP = {
     Fire = "FireResist",
@@ -1624,6 +1628,24 @@ function GSI_ItemScore:GetParsedStats(itemLink)
                     if ar then if not apiFoundStats.ArcaneResist then stats.ArcaneResist = stats.ArcaneResist + CleanNumber(ar) end; foundAnyStat = true end
                 end
             end
+        end
+    end
+
+    -- Clients in a language the text parsers above do not read (French, Spanish,
+    -- Portuguese, Italian, Korean, Chinese): the item's stats beyond the primary
+    -- ones and armor by item ID (LibForeverItemData, from wowsims), where neither
+    -- the API nor the client's own GlobalStrings patterns found them.
+    if not TEXT_PARSED_LOCALES[GSI_LOCALE or "enUS"] and LFID and LFID.GetItemStats then
+        local data = LFID:GetItemStats(ExtractItemID(itemLink))
+        if data then
+            for k, v in pairs(data) do
+                if type(v) == "number" and stats[k] ~= nil and (stats[k] or 0) == 0 and not apiFoundStats[k] then
+                    stats[k] = v
+                    foundAnyStat = true
+                    if k == "WeaponSkill" then stats.WeaponSkillType = data.WeaponSkillType or "ALL" end
+                end
+            end
+            if (data.SpellPower or 0) > 0 and (data.HealingPower or 0) == 0 then hasUniversalSP = true end
         end
     end
 

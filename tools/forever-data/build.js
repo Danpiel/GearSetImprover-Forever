@@ -12,7 +12,8 @@ const P = require('./parse');
 const CACHE = path.join(__dirname, 'cache');
 const OUT = path.join(__dirname, '..', '..', 'Libs', 'LibForeverItemData-1.0', 'Data');
 const OUT_TRINKETS = path.join(__dirname, '..', '..', 'Libs', 'LibForeverTrinketData-1.0', 'Data');
-const LOCALES = ['enUS', 'deDE', 'ruRU'];
+// every language WoW Forever's client comes in (fetch.js)
+const LOCALES = ['enUS', 'deDE', 'ruRU', 'frFR', 'esES', 'esMX', 'ptBR', 'itIT', 'koKR', 'zhCN', 'zhTW'];
 const REPORT = process.argv.includes('--report');
 const today = new Date().toISOString().slice(0, 10);
 
@@ -37,7 +38,10 @@ function LuaStats(st) {
   return '{ ' + Object.keys(st).sort().map(k => `${k} = ${Math.round(st[k] * 1000) / 1000}`).join(', ') + ' }';
 }
 function LuaText(t) {
-  return '{ ' + LOCALES.filter(l => t[l]).map(l => `${l} = ${q(t[l])}`).join(', ') + ' }';
+  // a text Wowhead has not translated (the English one) and esMX equal to esES
+  // are left out: the library falls back to them
+  const keep = l => t[l] && (l === 'enUS' || t[l] !== t.enUS) && !(l === 'esMX' && t[l] === t.esES);
+  return '{ ' + LOCALES.filter(keep).map(l => `${l} = ${q(t[l])}`).join(', ') + ' }';
 }
 
 const HEADER = (what, libName = 'LibForeverItemData-1.0') => `-- ${libName}: ${what}

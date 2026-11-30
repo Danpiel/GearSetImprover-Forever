@@ -4,6 +4,13 @@ GearSetImprover shows its texts in the client's language when a translation
 for it is here, and in English otherwise. Every language works the same way;
 Russian (`ruRU`) is complete and is the reference.
 
+Every language the WoW Forever client comes in is here: `ruRU` (by hand),
+`deDE`, `frFR`, `esES` (also `esMX`), `ptBR`, `itIT`, `koKR`, `zhCN`, `zhTW`
+(machine-made from the English and Russian texts with the clients' own game
+terms; corrections from players are welcome). Item stats do not depend on
+them: what the client's tooltip patterns and the EN/DE/RU text parsers do not
+read comes by item ID from LibForeverItemData.
+
 ## How it works
 
 - `Locales.lua` loads first. `L["English text"]` in the code gives the text

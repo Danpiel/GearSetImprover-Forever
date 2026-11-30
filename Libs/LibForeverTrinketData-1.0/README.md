@@ -3,7 +3,9 @@
 Every WoW Forever trinket with its Equip, Use and proc effects, as a
 standalone library. Mechanics and stat values (durations, cooldowns, proc
 chance, PPM, internal cooldowns) come from wowsims/forever (MIT); names and
-effect texts in English, German and Russian from Wowhead (wowhead.com/forever).
+effect texts in every language of the Forever client (enUS, deDE, ruRU, frFR,
+esES, esMX, ptBR, itIT, koKR, zhCN, zhTW; English where Wowhead has no
+translation) from Wowhead (wowhead.com/forever).
 Effects the sim does not model as stats are read from the text where possible.
 Percent, class and pet effects whose text gives no number carry hand-set
 estimates from `tools/forever-data/manual.js`, keyed by item ID. All data is

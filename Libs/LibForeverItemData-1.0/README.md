@@ -1,9 +1,17 @@
 # LibForeverItemData-1.0
 
-WoW Forever item sets from Wowhead (wowhead.com/forever), as a standalone
-library: every item set with its bonuses. Names and bonus texts in English,
-German and Russian; bonuses are also read into stat tables where the text
-allows it. Trinkets live in the sibling library LibForeverTrinketData-1.0.
+WoW Forever item data as a standalone library:
+
+- every item set with its bonuses, from Wowhead (wowhead.com/forever). Names
+  and bonus texts in every language of the Forever client (enUS, deDE, ruRU,
+  frFR, esES, esMX, ptBR, itIT, koKR, zhCN, zhTW; English where Wowhead has no
+  translation); bonuses are also read into stat tables where the text allows;
+- each item's stats beyond the primary stats and armor (spell power, hit,
+  crit, MP5, resistances, Feral Combat skill, ...) by item ID, from
+  wowsims/forever's item database (MIT): what `GetItemStats` leaves out, the
+  same in any client language.
+
+Trinkets live in the sibling library LibForeverTrinketData-1.0.
 
 ## Use in another addon
 
@@ -20,6 +28,7 @@ local LFID = LibStub("LibForeverItemData-1.0")
 local setID = select(16, C_Item.GetItemInfo(link))
 local name  = LFID:GetSetName(setID)               -- client language, else English
 local stats = LFID:GetSetBonusStats(setID, 4)       -- bonuses active at 4 pieces
+local extra = LFID:GetItemStats(itemID)             -- { SpellPower = 34, Hit = 1, ... } or nil
 ```
 
 API and data layout: see the header of `LibForeverItemData-1.0.lua`.
@@ -35,5 +44,13 @@ node build.js --report
 ```
 
 `fetch.js` asks Wowhead's tooltip service one request at a time and keeps a
-cache; `build.js` writes `Data/Sets.lua` (and the trinket library's data),
-and `--report` lists the texts it could not read into stats.
+cache (a third argument picks locales: `node fetch.js sets set-ids.txt
+frFR,esES`); `build.js` writes `Data/Sets.lua` (and the trinket library's
+data), and `--report` lists the texts it could not read into stats.
+
+`Data/Items.lua` comes from a wowsims/forever checkout (simbot-hive keeps one
+in `third_party/wowsims`):
+
+```
+node items.js <wowsims>/assets/database/db.json
+```

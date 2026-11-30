@@ -3,12 +3,14 @@
 // tools/forever-data/cache/<kind>/<locale>/<id>.json, one request at a time.
 //   node fetch.js sets  <ids.txt>     item sets (nether .../tooltip/item-set/<id>)
 //   node fetch.js items <ids.txt>     items (nether .../tooltip/item/<id>)
+//   a third argument picks locales: node fetch.js items ids.txt frFR,esES
 // ids.txt: one ID per line. Cached files are not fetched again.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
-const LOCALES = { enUS: 0, deDE: 3, ruRU: 7 }; // Wowhead locale numbers
+// Wowhead locale numbers: every language WoW Forever's client comes in
+const LOCALES = { enUS: 0, deDE: 3, ruRU: 7, frFR: 2, esES: 6, esMX: 11, ptBR: 8, itIT: 9, koKR: 1, zhCN: 4, zhTW: 10 };
 const DELAY_MS = 800;
 const KIND_PATH = { sets: 'item-set', items: 'item' };
 const CACHE = path.join(__dirname, 'cache');
@@ -28,7 +30,8 @@ async function Get(url) {
 }
 
 async function main() {
-  const [kind, idFile] = process.argv.slice(2);
+  const [kind, idFile, only] = process.argv.slice(2);
+  const pick = only ? only.split(',') : null;
   if (!KIND_PATH[kind] || !idFile) {
     console.log('usage: node fetch.js sets|items <ids.txt>');
     process.exit(2);
@@ -36,6 +39,7 @@ async function main() {
   const ids = fs.readFileSync(idFile, 'utf8').split(/\s+/).filter(Boolean);
   let got = 0, cached = 0, missing = 0, failed = 0;
   for (const [locale, num] of Object.entries(LOCALES)) {
+    if (pick && !pick.includes(locale)) continue;
     const dir = path.join(CACHE, kind, locale);
     fs.mkdirSync(dir, { recursive: true });
     for (const id of ids) {
