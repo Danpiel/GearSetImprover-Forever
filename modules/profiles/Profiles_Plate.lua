@@ -21,8 +21,8 @@ RegisterProfiles({
         weights = {
             STR = 1.00, AGI = 0.72, STA = 0.15, ARMOR = 0.01,
             AP = 0.45, HIT = 14.50, CRIT = 12.80, HASTE = 11.40,
-            MH_DPS = 9.20, OH_DPS = 4.60, WEAPON_SKILL = 3.20,
-            AVOIDANCE_REDUCTION = 13.00, ARMOR_PEN = 0.16,
+            WEAPON_DPS_MH = 9.20, WEAPON_DPS_OH = 4.60, WEAPON_SKILL = 3.20,
+            AVOID_RED = 13.00, ARMOR_PEN = 0.16,
         },
         notes = "Fury Warrior ST (WoW Forever 1.60.1)",
     },

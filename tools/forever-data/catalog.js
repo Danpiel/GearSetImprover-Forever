@@ -20,6 +20,9 @@ const today = new Date().toISOString().slice(0, 10);
 const CLOSED = new Set(['Molten Core', 'Blackwing Lair', "Zul'Gurub", "Ruins of Ahn'Qiraj", "Ahn'Qiraj", "Temple of Ahn'Qiraj", 'Naxxramas']);
 // 9 December 2026 00:00 UTC
 const OPENS = { "Onyxia's Lair": 1796774400, 'Hyjal Summit': 1796774400, 'Barrow Deeps': 1796774400 };
+// quests that need a raid boss's loot but are handed in elsewhere: Onyxia's head (For All To See, Celebrating Good
+// Times) and Quel'Serrar's forging
+const OPENS_QUESTS = { 7491: 1796774400, 7496: 1796774400, 7509: 1796774400 };
 
 // wowsims Stat index -> [GearSetImprover stat key, rating per percent]
 const STATS = {
@@ -53,7 +56,8 @@ for (const it of db.items.sort((a, b) => a.id - b.id)) {
     const k = Object.keys(s)[0], v = s[k];
     const zone = v && v.zoneId > 0 ? zoneName.get(v.zoneId) : '';
     if (zone && CLOSED.has(zone)) closed = true;
-    if (zone && OPENS[zone]) opens = opens ? Math.min(opens, OPENS[zone]) : OPENS[zone];
+    const dated = (zone && OPENS[zone]) || (k === 'quest' && OPENS_QUESTS[v.id]);
+    if (dated) opens = opens ? Math.min(opens, dated) : dated;
     if (k === 'drop') parts.push(`{"d",${use('npc', v.npcId, npcName.get(v.npcId) || v.otherName)},${use('zone', v.zoneId, zone)}}`);
     else if (k === 'quest') parts.push(`{"q",${use('quest', v.id, v.name)},${v.zoneId > 0 ? use('zone', v.zoneId, zone) : 0},${v.faction || 0}}`);
     else if (k === 'soldBy') parts.push(`{"v",${use('npc', v.npcId, v.npcName)},${use('zone', v.zoneId, zone)},${v.faction || 0}}`);
@@ -77,7 +81,11 @@ for (const it of db.items.sort((a, b) => a.id - b.id)) {
   for (const [k, v] of Object.entries(best)) add(k, v);
   let dps = 0;
   if (so && so.weaponDamageMax && it.weaponSpeed) dps = r3((so.weaponDamageMin + so.weaponDamageMax) / 2 / it.weaponSpeed);
-  let e = `[${it.id}]={t=${it.type},q=${it.quality || 1},r=${it.reqLvl || 0}`;
+  // wowsims has no required level for some items (1058 pieces): estimated from the item level as the game does for
+  // gear of its quality, so a level filter does not let level 60 gear through to low characters
+  let req = it.reqLvl || 0;
+  if (!req && so && so.ilvl && (it.quality || 1) >= 2) req = Math.max(1, Math.min(60, so.ilvl - 5));
+  let e = `[${it.id}]={t=${it.type},q=${it.quality || 1},r=${req}`;
   if (so && so.ilvl) e += `,l=${so.ilvl}`;
   if (it.handType) e += `,h=${it.handType}`;
   if (it.weaponType) e += `,w=${it.weaponType}`;

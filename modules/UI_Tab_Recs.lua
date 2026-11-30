@@ -19,6 +19,7 @@ local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemI
 local BACKDROP_TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
 
 local CANDIDATES = 60   -- best by the quick sum, scored with GSI
+local WEAPON_CANDIDATES = 200 -- weapons: the quick sum hardly sees procs
 local SHOWN = 40        -- rows at most
 local PER_TICK = 6      -- GSI scores per frame
 
@@ -145,7 +146,11 @@ end
 local function QuickScore(e, w)
     local v = 0
     for k, x in pairs(e.s or {}) do v = v + x * (w[k] or 0) end
-    if e.dps then v = v + e.dps * (w.WeaponDamage or 0) end
+    if e.dps then
+        -- bows, guns, crossbows, thrown, wands count by the ranged weapon weight
+        local dpsW = (e.t == 14) and (w.RangedDPS or 0) or (w.WeaponDamage or 0)
+        v = v + e.dps * dpsW
+    end
     return v
 end
 
@@ -194,10 +199,12 @@ local function Collect(slot, st)
         end
     end
     table.sort(list, function(a, b) return a.quick > b.quick end)
-    -- Trinkets are mostly their Use and proc effects, which the catalog's stats leave out: all of them are scored
-    -- with GSI (there are few); other slots keep the best by the quick sum
-    if not slot.types[12] then
-        for i = #list, CANDIDATES + 1, -1 do list[i] = nil end
+    -- Trinkets are mostly their Use and proc effects, which the catalog's stats leave out, and relics have no stats at
+    -- all: all of them are scored with GSI (there are few). Weapons keep more: their quick sum is mostly their DPS, so
+    -- a proc weapon (Felstriker, Persuader) falls behind plain high-DPS PvP weapons it beats in the full score.
+    if not (slot.types[12] or slot.types[14]) then
+        local keep = slot.types[13] and WEAPON_CANDIDATES or CANDIDATES
+        for i = #list, keep + 1, -1 do list[i] = nil end
     end
     return list, total
 end
