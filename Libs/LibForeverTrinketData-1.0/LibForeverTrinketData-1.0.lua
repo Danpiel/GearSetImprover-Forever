@@ -25,6 +25,9 @@
 --   lib:IsForClass(itemID, class)        -> false for class trinkets of another
 --                                           class ("MAGE", ...); opts.class
 --                                           makes the Effect calls return {}
+--   lib:GetSimValue(itemID, specKey)     -> value, ref: the Use/proc effects'
+--                                           DPS from wowsims, in points of ref
+--                                           (Data\SimValues.lua), or nil
 --   lib:Uptime(effect [, opts])          -> share of time an effect is up, 0..1
 --   lib:Rate(effect [, opts])            -> firings per second
 --   lib:GetText(textTable [, locale])    -> the text in the locale
@@ -201,6 +204,18 @@ function lib:GetTrinketEffectStats(itemID, opts)
         end
     end
     return out
+end
+
+-- What wowsims says a trinket's Use and proc effects add for a spec, in points
+-- of the stat it names ("AttackPower", "RangedAttackPower", "SpellPower"), or
+-- nil where it was not simmed (no sim code for the effect, healer specs).
+-- specKey is wowsims's: "rogue_dps", "druid_feralcat", "warrior_protection" ...
+function lib:GetSimValue(itemID, specKey)
+    local sv = self.SimValues
+    local spec = sv and sv.specs and sv.specs[specKey]
+    local v = spec and spec.items[tonumber(itemID) or 0]
+    if v == nil then return nil end
+    return v, spec.ref
 end
 
 function lib:GetTrinketStats(itemID, opts)

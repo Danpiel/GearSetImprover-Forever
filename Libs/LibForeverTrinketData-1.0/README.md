@@ -41,3 +41,20 @@ node build.js --report
 `wowsims-trinkets.json` is the trinket part of wowsims/forever's
 `assets/database/db.json`; refresh it from a newer checkout when the sim
 updates.
+
+## Simmed values
+
+`Data\SimValues.lua` holds, per wowsims spec, what each trinket's Use and proc
+effects add in DPS, in points of attack power, ranged attack power or spell
+power (`lib:GetSimValue`). simbot (simbot-hive) sims them in each spec's
+template gear: the trinket against only its own stats, the other trinket slot
+empty, the same fights for both; only trinkets whose effects wowsims has code
+for; tank specs count only in GSI's damage/threat mode, healer specs are not
+simmed. To refresh, in simbot-hive (runs as a Job on hive):
+
+```
+scripts/trinkets.sh ids.txt sim-trinkets.json -iterations 5000
+```
+
+then here `node simvalues.js sim-trinkets.json`. `ids.txt` is every trinket
+ID with a Use or proc effect in `Data\Trinkets.lua`.

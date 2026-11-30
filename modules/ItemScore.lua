@@ -974,7 +974,7 @@ function GSI_ItemScore:Calculate(itemLink, overrideSpecIndex, overrideWeights, o
     -- The tooltip scan above already holds the Equip stats; items with a
     -- hand-tuned override keep that instead.
     if equipLoc == "INVTYPE_TRINKET" then
-        score = score + self:GetTrinketEffectScore(itemLink, weights, role)
+        score = score + self:GetTrinketEffectScore(itemLink, weights, role, self:SimSpecKey(class, specIndex, modeKey))
     end
 
     -- 6. Active Resistance Priorities
@@ -1059,12 +1059,65 @@ function GSI_ItemScore:GetTrinketEffectRates(itemLink)
     return LFTD:GetTrinketEffectRates(itemID, TrinketOpts())
 end
 
-local function TrinketRatesScore(r, weights, role)
+-- The wowsims spec a GSI class and spec index sim as, for the simmed trinket
+-- values (LibForeverTrinketData SimValues). Tanks only when scored for damage
+-- or threat: the sim measures DPS, not survival. Healers have no sim yet.
+local SIM_SPECS = {
+    WARRIOR = { "warrior_dps", "warrior_dps", "warrior_protection" },
+    PALADIN = { nil, "paladin_protection", "paladin_retribution" },
+    HUNTER  = { "hunter_dps", "hunter_dps", "hunter_dps" },
+    ROGUE   = { "rogue_dps", "rogue_dps", "rogue_dps" },
+    PRIEST  = { nil, nil, "priest_dps" },
+    SHAMAN  = { "shaman_elemental", "shaman_enhancement", nil },
+    MAGE    = { "mage_dps", "mage_dps", "mage_dps" },
+    WARLOCK = { "warlock_dps", "warlock_dps", "warlock_dps" },
+    DRUID   = { "druid_balance", "druid_feralbear", "druid_feralcat", nil },
+}
+local SIM_TANK = { warrior_protection = true, paladin_protection = true, druid_feralbear = true }
+
+function GSI_ItemScore:SimSpecKey(class, specIndex, modeKey)
+    local key = SIM_SPECS[class or ""] and SIM_SPECS[class][specIndex or 0]
+    if key and SIM_TANK[key] and modeKey ~= "DMG" then return nil end
+    return key
+end
+
+-- Stats a simmed DPS value already holds: they are left out of the estimate
+-- when a sim value is used (survival and mana parts stay).
+local SIM_COVERS = {
+    Strength = true, Agility = true, Intellect = true, Spirit = true,
+    AttackPower = true, RangedAttackPower = true, FeralAttackPower = true,
+    SpellPower = true, ArcaneSpellPower = true, FireSpellPower = true, FrostSpellPower = true,
+    HolySpellPower = true, NatureSpellPower = true, ShadowSpellPower = true,
+    Hit = true, Crit = true, Haste = true, ArmorPenetration = true,
+    AvoidanceReduction = true, SpellPenetration = true,
+}
+
+-- The weight of the stat a sim value counts in
+local function SimRefWeight(weights, ref)
+    local w = weights[ref] or 0
+    if w == 0 and ref == "AttackPower" then w = weights.FeralAttackPower or 0 end
+    return w
+end
+
+-- The simmed DPS of the trinket's Use and proc effects as score, or nil
+function GSI_ItemScore:GetTrinketSimScore(itemLink, weights, simSpec)
+    if not LFTD or not LFTD.GetSimValue or not simSpec or type(itemLink) ~= "string" then return nil end
+    local itemID = tonumber(itemLink:match("item:(%d+)"))
+    if not itemID then return nil end
+    if GSI_Overrides and GSI_Overrides.Database and GSI_Overrides.Database[itemID] then return nil end
+    local v, ref = LFTD:GetSimValue(itemID, simSpec)
+    if not v then return nil end
+    local w = SimRefWeight(weights, ref)
+    if w <= 0 then return nil end
+    return math.max(0, v) * w
+end
+
+local function TrinketRatesScore(r, weights, role, simmed)
     local V = GSI_ItemScore.TRINKET_VALUE
     local score = 0
     local isHealer = (role == "healer")
     local damage = (r.damage or 0) + (r.rage or 0) * V.damagePerRage + (r.energy or 0) * V.damagePerEnergy
-    if damage > 0 and not isHealer then
+    if damage > 0 and not isHealer and not simmed then
         local ap = math.max(weights.AttackPower or 0, weights.RangedAttackPower or 0)
         score = score + damage * math.max(V.apPerDps * ap, V.spPerDps * (weights.SpellPower or 0))
     end
@@ -1081,23 +1134,29 @@ local function TrinketRatesScore(r, weights, role)
     if (r.mana or 0) > 0 then
         score = score + r.mana * 5 * (weights.MP5 or 0)
     end
-    if (r.extraAttacks or 0) > 0 and not isHealer then
+    if (r.extraAttacks or 0) > 0 and not isHealer and not simmed then
         local hastePct = r.extraAttacks * 60 / V.swingsPerMinute * 100
         score = score + hastePct * (weights.Haste or 0)
     end
     return score
 end
 
-function GSI_ItemScore:GetTrinketEffectScore(itemLink, weights, role)
+-- simSpec: the wowsims spec (SimSpecKey). Where wowsims has simmed the
+-- trinket for it, its DPS replaces the estimate's damage and offensive stats.
+function GSI_ItemScore:GetTrinketEffectScore(itemLink, weights, role, simSpec)
     if not weights then return 0 end
-    local score = 0
+    local simScore = self:GetTrinketSimScore(itemLink, weights, simSpec)
+    local score = simScore or 0
+    local simmed = simScore ~= nil
     local r = self:GetTrinketEffectRates(itemLink)
-    if r then score = score + TrinketRatesScore(r, weights, role) end
+    if r then score = score + TrinketRatesScore(r, weights, role, simmed) end
     local st = self:GetTrinketEffectStats(itemLink)
     if not st then return score end
     for stat, val in pairs(st) do
         local w = weights[stat] or 0
-        if stat == "SpellPower" and role == "healer" then
+        if simmed and SIM_COVERS[stat] then
+            w = 0
+        elseif stat == "SpellPower" and role == "healer" then
             -- "damage and healing" effects count for a healer's healing,
             -- unless the effect names its healing separately
             w = (st.HealingPower or 0) > 0 and 0 or math.max(w, weights.HealingPower or 0)
