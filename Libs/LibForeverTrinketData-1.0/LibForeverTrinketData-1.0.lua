@@ -19,8 +19,12 @@
 --                                           average over time (lib:Uptime)
 --   lib:GetTrinketEffectStats(itemID [, opts]) -> only the Use and proc part
 --   lib:GetTrinketEffectRates(itemID [, opts]) -> { damage, heal, absorb, mana,
---                                           extraAttacks }: what Use and procs
---                                           deal or restore, per second
+--                                           rage, energy, extraAttacks }: what
+--                                           Use and procs deal or restore, per
+--                                           second
+--   lib:IsForClass(itemID, class)        -> false for class trinkets of another
+--                                           class ("MAGE", ...); opts.class
+--                                           makes the Effect calls return {}
 --   lib:Uptime(effect [, opts])          -> share of time an effect is up, 0..1
 --   lib:Rate(effect [, opts])            -> firings per second
 --   lib:GetText(textTable [, locale])    -> the text in the locale
@@ -29,10 +33,12 @@
 --   lib.DATA_DATE, lib.LOCALES
 --
 -- Entry: { name = { enUS, deDE, ruRU }, quality, ilvl, reqLevel,
+--   classes = { "MAGE", ... } (class trinkets only),
 --   stats = { the item's own stats, Equip stat lines included },
 --   effects = { { kind = "equip"|"use"|"proc", trigger = "hit"|"cast"|"struck",
---   stats = {...}, duration, cooldown, chance (%), ppm, icd,
---   damage, heal, absorb, mana, extraAttacks (amount per firing),
+--   stats = {...} (Health = maximum health), duration, cooldown, chance (%),
+--   ppm, icd, damage, heal, absorb, mana, rage, energy, extraAttacks (amount
+--   per firing; estimates for percent and class effects),
 --   text = {...} } } }
 -- Equip effects carry no stats (they are in the item's stats), only text.
 -- Mechanics and stats from wowsims/forever (MIT), texts from Wowhead.
@@ -142,14 +148,32 @@ function lib:Uptime(effect, opts)
     return math.min(1, duration / (interval + duration))
 end
 
--- Amounts per firing on effects (damage, heal, absorb, mana, extraAttacks)
-lib.VALUE_KEYS = { "damage", "heal", "absorb", "mana", "extraAttacks" }
+-- Amounts per firing on effects
+lib.VALUE_KEYS = { "damage", "heal", "absorb", "mana", "rage", "energy", "extraAttacks" }
+
+-- true when the trinket is for that class (entry.classes) or for every class
+function lib:IsForClass(itemID, class)
+    local t = self:GetTrinket(itemID)
+    if not t or not t.classes or not class then return true end
+    for _, c in ipairs(t.classes) do
+        if c == class then return true end
+    end
+    return false
+end
+
+-- The entry when its effects count for opts.class
+local function Usable(self, itemID, opts)
+    local t = self:GetTrinket(itemID)
+    if not t then return nil end
+    if opts and opts.class and not self:IsForClass(itemID, opts.class) then return nil end
+    return t
+end
 
 -- Use and proc amounts as rates: { damage = per second, heal = ..., absorb,
--- mana, extraAttacks = per second }
+-- mana, rage, energy, extraAttacks = per second }
 function lib:GetTrinketEffectRates(itemID, opts)
     local out = {}
-    local t = self:GetTrinket(itemID)
+    local t = Usable(self, itemID, opts)
     if not t then return out end
     for _, e in ipairs(t.effects or {}) do
         if e.kind ~= "equip" then
@@ -169,7 +193,7 @@ end
 -- item's own stats from its tooltip)
 function lib:GetTrinketEffectStats(itemID, opts)
     local out = {}
-    local t = self:GetTrinket(itemID)
+    local t = Usable(self, itemID, opts)
     if not t then return out end
     for _, e in ipairs(t.effects or {}) do
         if e.stats and e.kind ~= "equip" then

@@ -131,7 +131,25 @@ function WsStats(ws) {
 }
 
 // amounts per firing (parse.js Values)
-const VALUE_KEYS = ['damage', 'heal', 'absorb', 'mana', 'extraAttacks'];
+const VALUE_KEYS = ['damage', 'heal', 'absorb', 'mana', 'rage', 'energy', 'extraAttacks'];
+
+// game class IDs (wowsims classAllowlist) -> class file names
+const CLASS = { 1: 'WARRIOR', 2: 'PALADIN', 3: 'HUNTER', 4: 'ROGUE', 5: 'PRIEST', 7: 'SHAMAN', 8: 'MAGE', 9: 'WARLOCK', 11: 'DRUID' };
+
+const MANUAL = require('./manual');
+// Hand-set values (manual.js) for the effect whose text or spell matches;
+// returns the effect's stats with the hand-set ones added
+function ApplyManual(id, text, o, stats) {
+  for (const r of MANUAL[id] || []) {
+    if (!r.match.test(text)) continue;
+    r.used = true;
+    for (const [k, v] of Object.entries(r.set)) {
+      if (k === 'stats') stats = Object.assign({}, stats || {}, v);
+      else o[k] = v;
+    }
+  }
+  return stats;
+}
 
 function BuildTrinkets() {
   const wsFile = path.join(__dirname, 'wowsims-trinkets.json');
@@ -168,7 +186,7 @@ function BuildTrinkets() {
       if (e.kind === 'use') wsE = wsUse[iu++] || null;
       else if (e.kind === 'proc') wsE = wsProc[ip++] || null;
       const o = { kind: e.kind, trigger: e.trigger, duration: e.duration, cooldown: e.cooldown, chance: e.chance, ppm: e.ppm, icd: e.icd };
-      for (const k of VALUE_KEYS) if (e[k] != null) o[k] = e[k];
+      if (e.kind !== 'equip') for (const k of VALUE_KEYS) if (e[k] != null) o[k] = e[k];
       // Equip stat lines are in the item's stats (wowsims): text only here
       let stats = e.kind === 'equip' ? null : e.stats;
       if (wsE) {
@@ -183,6 +201,7 @@ function BuildTrinkets() {
           if (wsE.proc.icdMs) o.icd = wsE.proc.icdMs / 1000;
         }
       }
+      if (e.kind !== 'equip') stats = ApplyManual(id, lines[i], o, stats);
       if (e.kind !== 'equip') {
         effects++;
         const hasValue = VALUE_KEYS.some(k => o[k] != null);
@@ -199,9 +218,10 @@ function BuildTrinkets() {
     // wowsims effects no tooltip line shows (Hand of Justice's proc, ...)
     for (const wsE of wsUse.slice(iu).concat(wsProc.slice(ip))) {
       const so = wsE.scalingOptions && wsE.scalingOptions[0] && wsE.scalingOptions[0].stats;
-      const st = WsStats(so);
+      const vals = {};
+      const st = ApplyManual(id, String(wsE.buffName || ''), vals, WsStats(so));
       effects++;
-      if (st) withStats++;
+      if (st || VALUE_KEYS.some(k => vals[k] != null)) withStats++;
       let s = `{ kind = ${q(wsE.onUse ? 'use' : 'proc')}`;
       if (wsE.proc) s += ', trigger = "hit"';
       if (st) s += `, stats = ${LuaStats(st)}`;
@@ -210,18 +230,24 @@ function BuildTrinkets() {
       if (wsE.proc && wsE.proc.procChance != null) s += `, chance = ${Math.round(wsE.proc.procChance * 10000) / 100}`;
       if (wsE.proc && wsE.proc.ppm != null) s += `, ppm = ${wsE.proc.ppm}`;
       if (wsE.proc && wsE.proc.icdMs) s += `, icd = ${wsE.proc.icdMs / 1000}`;
+      for (const k of VALUE_KEYS) if (vals[k] != null) s += `, ${k} = ${vals[k]}`;
       s += `, spell = ${q(String(wsE.buffName || ''))} }`;
       parts.push(s);
     }
     const eq = WsStats(w.stats);
+    const classes = (w.classAllowlist || []).map(c => CLASS[c]).filter(Boolean);
     lua += `    [${id}] = { name = ${LuaText(names)}, quality = ${w.quality || 1}` +
       (w.ilvl ? `, ilvl = ${w.ilvl}` : '') + (w.reqLvl ? `, reqLevel = ${w.reqLvl}` : '') +
+      (classes.length ? `, classes = { ${classes.map(q).join(', ')} }` : '') +
       (eq ? `, stats = ${LuaStats(eq)}` : '') +
       ', effects = {\n' + parts.map(p => '        ' + p + ',\n').join('') + '    } },\n';
   }
   lua += '}\n';
   fs.writeFileSync(path.join(OUT_TRINKETS, 'Trinkets.lua'), lua);
   console.log(`Trinkets.lua: ${n} trinkets, ${effects} Use/proc effects, ${withStats} with stats`);
+  for (const [id, rules] of Object.entries(MANUAL)) {
+    for (const r of rules) if (!r.used) console.log(`manual.js: ${id} ${r.match} matched no effect`);
+  }
   if (REPORT) Top(unparsed);
 }
 

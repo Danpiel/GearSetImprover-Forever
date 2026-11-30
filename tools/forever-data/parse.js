@@ -40,6 +40,10 @@ const PHRASES = [
   [new RegExp('increases your chance to parry (?:an attack )?by ' + NUM + '%', 'i'), m => ({ Parry: +m[1] })],
   [new RegExp('increases your chance to block attacks with a shield by ' + NUM + '%', 'i'), m => ({ Block: +m[1] })],
   [new RegExp('increases your block chance by ' + NUM + '%', 'i'), m => ({ Block: +m[1] })],
+  [/increases (?:your )?maximum health by (\d+)(?!%)/i, m => ({ Health: +m[1] })],
+  [new RegExp('increasing your critical strike chance against (?:them|the target|that target) by ' + NUM + '%', 'i'), m => ({ Crit: +m[1] })],
+  [new RegExp('increases the critical (?:hit|strike) chance of your (?:fire|frost|arcane|shadow|nature|holy|destruction) spells by ' + NUM + '%', 'i'), m => ({ Crit: +m[1] })],
+  [new RegExp("increasing (?:the \\w+'s |your )?(?:melee attack |attack |casting |spell casting )?speed by " + NUM + '%', 'i'), m => ({ Haste: +m[1] })],
   [/increases the block value of your shield by (\d+)/i, m => ({ BlockValue: +m[1] })],
   [/increased defense \+(\d+)/i, m => ({ Defense: +m[1] })],
   [/\+(\d+) defense/i, m => ({ Defense: +m[1] })],
@@ -132,7 +136,9 @@ function Effect(line) {
   return e;
 }
 
-const AVG = (a, b) => (b != null ? (+a + +b) / 2 : +a);
+// casts per second for "mana cost reduced for N sec" (20 casts a minute)
+const CASTS_PER_SEC = 20 / 60;
+const AVG =(a, b) => (b != null ? (+a + +b) / 2 : +a);
 const SCHOOL = '(?:(?:fire|frost|nature|shadow|arcane|holy|physical) )?';
 
 // Amounts an effect deals or restores each time it fires:
@@ -144,14 +150,26 @@ function Values(body) {
   m = body.match(new RegExp('(\\d+)(?: to (\\d+))? ' + SCHOOL + 'damage every (\\d+(?:\\.\\d+)?) sec(?:onds?)? for (\\d+) sec', 'i'));
   if (m) v.damage = AVG(m[1], m[2]) * Math.max(1, Math.floor(+m[4] / +m[3]));
   if (!v.damage) {
-    m = body.match(new RegExp('(?:deals?|dealing|inflicts?|inflicting|causing|causes|strikes? .{0,40}?for|blasts? .{0,40}?for) (\\d+)(?: to (\\d+))? ' + SCHOOL + 'damage', 'i'));
+    // "suffer 140 Nature damage every 2 sec. ... Lasts for 20 sec."
+    m = body.match(new RegExp('(\\d+)(?: to (\\d+))? ' + SCHOOL + 'damage every (\\d+(?:\\.\\d+)?) sec', 'i'));
+    const d = body.match(/lasts for (\d+) sec/i);
+    if (m && d) v.damage = AVG(m[1], m[2]) * Math.max(1, Math.floor(+d[1] / +m[3]));
+  }
+  if (!v.damage) {
+    // "+40 melee and ranged damage for 20 sec, reduced by 2 on every hit":
+    // the sum over the hits until it runs out
+    m = body.match(/increases your (?:melee and ranged |melee )?damage by (\d+) for \d+ sec\.? every time you hit a target, this bonus is reduced by (\d+)/i);
+    if (m) { let t = 0; for (let x = +m[1]; x > 0; x -= +m[2]) t += x; v.damage = t; }
+  }
+  if (!v.damage) {
+    m = body.match(new RegExp('(?:deals?|dealing|inflicts?|inflicting|causing|causes|suffers?|strikes? .{0,40}?for|blasts? .{0,40}?for|burning .{0,40}?for|striking the enemy for) (\\d+)(?: to (\\d+))? (?:total )?' + SCHOOL + 'damage', 'i'));
     if (m) v.damage = AVG(m[1], m[2]);
   }
   // "to you or your current target": half of it lands on the player
   if (v.damage && /to you or your/i.test(body)) v.damage /= 2;
   if (/\bheal|restores? \d+(?: to \d+)? health/i.test(body)) {
     let heal = 0;
-    const re = /(?:heal\w*(?: \w+){0,3} for|ally for|restores?) (\d+)(?: to (\d+))?(?![\d%]| (?:sec|min|yd|mana))/gi;
+    const re = /(?:heal\w*(?: \w+){0,3} for|heals bearer of|ally for|restores?) (\d+)(?: to (\d+))?(?![\d%]| (?:sec|min|yd|mana))/gi;
     while ((m = re.exec(body))) heal += AVG(m[1], m[2]);
     m = body.match(/(\d+) health every (\d+(?:\.\d+)?) sec for (\d+) sec/i);
     if (m) heal = Math.max(heal, +m[1] * Math.floor(+m[3] / +m[2]));
@@ -159,12 +177,18 @@ function Values(body) {
   }
   m = body.match(new RegExp('absorb(?:s|ing)? (\\d+)(?: to (\\d+))? ' + SCHOOL + 'damage', 'i'));
   if (m) v.absorb = AVG(m[1], m[2]);
-  m = body.match(/restores? (\d+)(?: to (\d+))? mana every (\d+(?:\.\d+)?) sec for (\d+) sec/i);
-  if (m) v.mana = AVG(m[1], m[2]) * Math.floor(+m[4] / +m[3]);
+  m = body.match(/restor\w* (\d+)(?: to (\d+))? mana every (\d+(?:\.\d+)?) sec(?: for (\d+) sec)?/i);
+  const lasts = m && (m[4] || (body.match(/for (\d+) sec/i) || [])[1]);
+  if (m && lasts) v.mana = AVG(m[1], m[2]) * Math.floor(+lasts / +m[3]);
   else {
-    m = body.match(/(?:restores?|gain|regain) (\d+)(?: to (\d+))? mana(?! per 5| every 5)/i);
+    m = body.match(/(?:restor\w*|gain|regain) (\d+)(?: to (\d+))? mana(?! per 5| every 5)/i);
     if (m) v.mana = AVG(m[1], m[2]);
   }
+  // "Reduces the Mana cost of all spells by 150 for 10 sec": the casts in that time
+  m = body.match(/reduces the mana cost of all spells by (\d+) for (\d+) sec/i);
+  if (m && !v.mana) v.mana = +m[1] * +m[2] * CASTS_PER_SEC;
+  m = body.match(/increases your (rage|energy) by (\d+)/i);
+  if (m) v[m[1].toLowerCase()] = +m[2];
   m = body.match(/gain (\d+) extra attacks?/i);
   if (m) v.extraAttacks = +m[1];
   for (const k of Object.keys(v)) v[k] = Math.round(v[k] * 10) / 10;

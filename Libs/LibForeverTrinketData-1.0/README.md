@@ -5,6 +5,9 @@ standalone library. Mechanics and stat values (durations, cooldowns, proc
 chance, PPM, internal cooldowns) come from wowsims/forever (MIT); names and
 effect texts in English, German and Russian from Wowhead (wowhead.com/forever).
 Effects the sim does not model as stats are read from the text where possible.
+Percent, class and pet effects whose text gives no number carry hand-set
+estimates from `tools/forever-data/manual.js`, keyed by item ID. All data is
+keyed by item ID, so it reads the same in every client language.
 
 ## Use in another addon
 
@@ -18,8 +21,10 @@ local LFTD = LibStub("LibForeverTrinketData-1.0")
 local name  = LFTD:GetTrinketName(itemID)           -- client language, else English
 local stats = LFTD:GetTrinketStats(itemID)          -- Equip + averaged Use/procs
 local t     = LFTD:GetTrinket(itemID)               -- raw entry with every effect
--- averaging assumptions can be overridden per call:
-LFTD:GetTrinketStats(itemID, { hitsPerMinute = 40, useEfficiency = 1 })
+local rates = LFTD:GetTrinketEffectRates(itemID)    -- damage, heal, mana ... per second
+-- averaging assumptions can be overridden per call; class = "MAGE" drops the
+-- Use/proc part of other classes' class trinkets:
+LFTD:GetTrinketStats(itemID, { hitsPerMinute = 40, useEfficiency = 1, class = "MAGE" })
 ```
 
 API and data layout: see the header of `LibForeverTrinketData-1.0.lua`.
