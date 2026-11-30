@@ -1132,12 +1132,23 @@ local function GetItemSetupEntry(link, specIndex, effectiveMode, slotID, class, 
         score = score + (GSI_SocketBonus:GetSocketScore(link) or 0)
     end
 
-    -- 4. Overrides
+    -- 4. Overrides (same rule as GSI_ItemScore:Calculate: flat-stat overrides are already in the parsed stats)
     if GSI_Overrides and GSI_Overrides.GetOverride then
-        local overrideScore = GSI_Overrides:GetOverride(link, class, nil, false, specIndex)
+        local overrideScore, overrideReason, _, isSituational, _, isFlatStat = GSI_Overrides:GetOverride(link, class, nil, not hasAnyStat, specIndex)
         if overrideScore and overrideScore > 0 then
-            score = score + overrideScore
+            local skipFlat = isFlatStat or (hasAnyStat and not isSituational and type(overrideReason) == "string" and overrideReason:sub(1, 6) == "Equip:")
+            if not skipFlat then
+                score = score + overrideScore
+            end
         end
+    end
+
+    -- 4b. Trinket Use and proc effects (LibForeverTrinketData), as in GSI_ItemScore:Calculate. Without them a
+    -- trinket that is all effect scores 0 here and any trinket with a bit of stamina "beats" it.
+    if equipLoc == "INVTYPE_TRINKET" and GSI_ItemScore and GSI_ItemScore.GetTrinketEffectScore then
+        local simMode = (effectiveMode == "Threat") and "DMG" or effectiveMode
+        local simSpec = GSI_ItemScore.SimSpecKey and GSI_ItemScore:SimSpecKey(class, specIndex, simMode)
+        score = score + (GSI_ItemScore:GetTrinketEffectScore(link, weights, role, simSpec) or 0)
     end
 
     -- 5. Required Boss Resists extra weight
