@@ -490,9 +490,14 @@ function GSI_ItemScore:Calculate(itemLink, overrideSpecIndex, overrideWeights, o
 
     if not itemName then
         -- Warm item data & tooltip cache while item metadata loads asynchronously (never cache 0!)
-        local itemID = tonumber(itemLink:match("item:(%d+)")) or select(1, GetItemInfoInstant(itemLink))
-        if itemID and C_Item and C_Item.RequestLoadItemDataByID then
-            pcall(C_Item.RequestLoadItemDataByID, itemID)
+        -- ItemData.lua asks for it and resets GSI's caches when it arrives
+        if GSI_ItemData and GSI_ItemData.IsReady then
+            GSI_ItemData:IsReady(itemLink)
+        else
+            local itemID = tonumber(itemLink:match("item:(%d+)")) or select(1, GetItemInfoInstant(itemLink))
+            if itemID and C_Item and C_Item.RequestLoadItemDataByID then
+                pcall(C_Item.RequestLoadItemDataByID, itemID)
+            end
         end
         if GSI_TooltipScanner and GSI_TooltipScanner.WarmTooltip then
             GSI_TooltipScanner:WarmTooltip(itemLink)

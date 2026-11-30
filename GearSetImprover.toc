@@ -40,6 +40,7 @@ Locales\zhCN\Strings.lua
 Locales\zhTW\Strings.lua
 
 modules\Logger.lua
+modules\ItemData.lua
 modules\Config.lua
 modules\profiles\Profiles_Core.lua
 modules\profiles\Profiles_Plate.lua

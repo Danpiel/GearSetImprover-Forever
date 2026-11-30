@@ -940,8 +940,13 @@ local function GetItemSetupEntry(link, specIndex, effectiveMode, slotID, class, 
     if not equipLoc or equipLoc == "" or type(equipLoc) ~= "string" then
         equipLoc = select(4, GetItemInfoInstant(link))
     end
-    if not itemName and (not equipLoc or equipLoc == "") then
-        return zeroEntry -- Item data not yet loaded; do not cache
+    if not itemName then
+        -- No item data in the client yet (GetItemInfoInstant knows the slot, not the stats): its score would be
+        -- empty. Ask for it, mark the entry incomplete and cache nothing (ItemData.lua resets the caches once
+        -- the data arrives).
+        if GSI_ItemData and GSI_ItemData.IsReady then GSI_ItemData:IsReady(link) end
+        zeroEntry.incomplete = true
+        return zeroEntry
     end
 
     if not equipLoc or type(equipLoc) ~= "string" or equipLoc == "" or equipLoc == "INVTYPE_NON_EQUIP" then
@@ -1518,12 +1523,15 @@ function GSI_OptimizationEngine:EvaluateSetup(setup, overrideSpecIndex, override
     local setupAvoid = 0
     local setupWpnSkill = 0
     local setCounts = {}
+    -- an item of the setup has no data in the client yet: the sum is too low and must not be kept
+    local incomplete = false
 
     -- 1. Sum non-cap base scores and accumulate capped stats & set counts across active slots
     for slotID, itemObj in pairs(setup) do
         local link = itemObj and itemObj.link
         if link and (slotID ~= INVSLOT_OFFHAND or ohActive) then
             local entry = GetItemSetupEntry(link, specIndex, effectiveMode, slotID, class, role, weights)
+            if entry.incomplete then incomplete = true end
             totalScore = totalScore + entry.baseScore
             setupHit = setupHit + entry.hit
             setupDef = setupDef + entry.defense
@@ -1670,7 +1678,8 @@ function GSI_OptimizationEngine:EvaluateSetup(setup, overrideSpecIndex, override
         end
     end
 
-    return math.floor(totalScore * 100 + 0.5) / 100
+    -- 2nd value: false when an item of the setup had no data yet (the score lacks it: do not cache it)
+    return math.floor(totalScore * 100 + 0.5) / 100, not incomplete
 end
 
 -- Scans player bags for equippable upgrade candidates per slot

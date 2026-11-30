@@ -839,6 +839,10 @@ local function AppendScoreToTooltip(tooltip, itemLink)
             end
         end
 
+        -- Some item scored here (the gear worn, a set, this one) has not loaded yet: the lines are drawn anew next
+        -- time rather than kept with a wrong comparison (ItemData.lua)
+        if GSI_ItemData and GSI_ItemData.HasPending and GSI_ItemData:HasPending() then shouldCache = false end
+
         if cachedLines and GSI_TooltipCache then
             if shouldCache and not itemLoading and GSI_TooltipCache.Set then
                 GSI_TooltipCache:Set(cacheKey, cachedLines)

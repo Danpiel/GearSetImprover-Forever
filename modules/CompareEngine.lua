@@ -79,6 +79,14 @@ function GSI_CompareEngine:ResetCache()
     if self._ClearSetSetups then self._ClearSetSetups() end
 end
 
+-- A setup's score and whether every item of it had data (OptimizationEngine:EvaluateSetup's 2nd value; kept
+-- apart from "x and y or 0" expressions, which drop it)
+local function EvaluateSetupFull(setup, specIndex, effectiveMode)
+    if not (GSI_OptimizationEngine and GSI_OptimizationEngine.EvaluateSetup) then return 0, true end
+    local score, complete = GSI_OptimizationEngine:EvaluateSetup(setup, specIndex, effectiveMode)
+    return score or 0, complete ~= false
+end
+
 local function EnsureSetupSnapshot(specIndex, effectiveMode)
     local optVer = (GSI_OptimizationEngine and GSI_OptimizationEngine._cacheVersion) or 0
     local tipRev = (GSI_TooltipCache and GSI_TooltipCache.revision) or 0
@@ -132,8 +140,10 @@ local function EnsureSetupSnapshot(specIndex, effectiveMode)
     local baseKey = tostring(specIndex) .. ":" .. tostring(effectiveMode)
     local baseScore = cachedBaseScores[baseKey]
     if baseScore == nil then
-        baseScore = (GSI_OptimizationEngine and GSI_OptimizationEngine.EvaluateSetup and GSI_OptimizationEngine:EvaluateSetup(cachedSetup, specIndex, effectiveMode)) or 0
-        cachedBaseScores[baseKey] = baseScore
+        local complete
+        baseScore, complete = EvaluateSetupFull(cachedSetup, specIndex, effectiveMode)
+        -- a score missing an item that has not loaded is not kept (ItemData.lua resets caches when it arrives)
+        if complete then cachedBaseScores[baseKey] = baseScore end
     end
 
     return cachedSetup, baseScore
@@ -234,21 +244,11 @@ function GSI_CompareEngine:GetSetSetup(setName, specIndex, overrideMode)
     end
     local effectiveMode = ResolveEffectiveMode(GetPlayerClassKey(), specIndex, overrideMode)
     local baseKey = tostring(specIndex) .. ":" .. tostring(effectiveMode)
-    -- A set item the client has no data for yet (in the bank, not seen this session) scores nothing: the set's
-    -- score would lack it, and every item for that slot would look like an upgrade by its whole score. Ask the
-    -- client for it and keep nothing until all are there.
-    local complete = true
-    for _, obj in pairs(entry.setup) do
-        if obj.link and not GetItemInfo(obj.link) then
-            complete = false
-            local id = tonumber(obj.link:match("item:(%d+)"))
-            if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-        end
-    end
-    local base = entry.bases[baseKey]
+    -- Like the gear worn: a set item without data yet (in the bank, not seen this session) leaves the score
+    -- incomplete, which is not kept (ItemData.lua asks the client for it and resets the caches when it arrives)
+    local base, complete = entry.bases[baseKey], true
     if base == nil then
-        base = (GSI_OptimizationEngine and GSI_OptimizationEngine.EvaluateSetup
-            and GSI_OptimizationEngine:EvaluateSetup(entry.setup, specIndex, effectiveMode)) or 0
+        base, complete = EvaluateSetupFull(entry.setup, specIndex, effectiveMode)
         if complete then entry.bases[baseKey] = base end
     end
     return entry.setup, base, complete
