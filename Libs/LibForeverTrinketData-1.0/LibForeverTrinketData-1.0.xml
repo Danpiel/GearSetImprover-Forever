@@ -1,0 +1,4 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="LibForeverTrinketData-1.0.lua"/>
+    <Script file="Data\Trinkets.lua"/>
+</Ui>

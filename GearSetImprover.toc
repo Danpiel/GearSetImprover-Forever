@@ -12,6 +12,7 @@
 
 Libs\LibStub\LibStub.lua
 Libs\LibForeverItemData-1.0\LibForeverItemData-1.0.xml
+Libs\LibForeverTrinketData-1.0\LibForeverTrinketData-1.0.xml
 
 Locales\Locales.lua
 Locales\ruRU\Macros.lua
