@@ -2515,8 +2515,12 @@ function GSI_UpgradeToast:EvaluateNewItem(itemLink, bag, slot, itemGUID)
     local threshold = (db and db.toastMinDelta) or (db and db.toastThreshold) or 1.0
     if delta < threshold then return end
 
+    -- More than 3 levels above you: no toast, unless the level requirement is
+    -- ignored (Settings)
     local playerLevel = UnitLevel("player") or 60
-    if isLevelTooHigh and minLevel and (minLevel - playerLevel) > 3 then
+    local ignoreLevel = GSI_OptimizationEngine and GSI_OptimizationEngine.IgnoresLevelRequirement
+        and GSI_OptimizationEngine:IgnoresLevelRequirement()
+    if isLevelTooHigh and minLevel and (minLevel - playerLevel) > 3 and not ignoreLevel then
         return
     end
 

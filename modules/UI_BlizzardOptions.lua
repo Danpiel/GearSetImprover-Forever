@@ -238,10 +238,15 @@ function GSI_UI:RegisterBlizzardOptions()
         GSI_ItemScore:ResetCache()
         if GSI_UI and GSI_UI.RefreshPanel then GSI_UI:RefreshPanel(true) end
     end)
+    local cbIgnoreLevel = AddBlizzCheck(L["Ignore item level requirements (items above your level count as usable)"], "ignoreLevelRequirement", content, cbIgnoreEnchants, -6, function(val)
+        if GSI_OptimizationEngine and GSI_OptimizationEngine.SetIgnoreLevelRequirement then
+            GSI_OptimizationEngine:SetIgnoreLevelRequirement(val)
+        end
+    end, false)
 
     -- Section: Tooltip Orientations (Multi-Profile Scores)
     local tooltipSpecHeader = content:CreateFontString(nil, "OVERLAY")
-    tooltipSpecHeader:SetPoint("TOPLEFT", cbIgnoreEnchants, "BOTTOMLEFT", 0, -14)
+    tooltipSpecHeader:SetPoint("TOPLEFT", cbIgnoreLevel, "BOTTOMLEFT", 0, -14)
     GSI_UI:ApplyFont(tooltipSpecHeader, "CARD_TITLE")
     AnchorBlizzLine(tooltipSpecHeader, "LEFT", true)
     tooltipSpecHeader:SetText(L["Tooltip Orientations & Specs (ST, AoE, Tank):"])
@@ -613,6 +618,7 @@ function GSI_UI:RegisterBlizzardOptions()
             cbAutoSave:SetChecked(GearSetImproverDB.autoSaveEquipmentSet ~= false)
             cbSituational:SetChecked(GearSetImproverDB.includeSituational == true)
             cbIgnoreEnchants:SetChecked(GearSetImproverDB.ignoreEnchants ~= false)
+            cbIgnoreLevel:SetChecked(GearSetImproverDB.ignoreLevelRequirement == true)
 
             for pKey, cbObj in pairs(profileCheckboxes) do
                 local checked = false

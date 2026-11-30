@@ -168,6 +168,25 @@ local function EnsureOptScanTooltip()
     return _optScanTip
 end
 
+-- A Lua pattern for one of the client's tooltip formats ("Requires Level %d",
+-- on a Russian client "Требуется %d-й уровень"), lower case, or nil
+local function FormatToPattern(fmt)
+    if type(fmt) ~= "string" or fmt == "" then return nil end
+    local p = fmt:gsub("%%%d*%$?d", "\001"):gsub("%%%d*%$?s", "\002"):gsub("%%%%", "%%")
+    p = p:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    p = p:gsub("\001", "%%d+"):gsub("\002", ".-")
+    return p:lower()
+end
+
+local LEVEL_LINE = FormatToPattern(_G.ITEM_MIN_LEVEL)
+local DURABILITY_LINE = FormatToPattern(_G.DURABILITY_TEMPLATE)
+
+local function FindLine(ltext, pattern)
+    if not pattern then return false end
+    local ok, found = pcall(string.find, ltext, pattern)
+    return ok and found ~= nil
+end
+
 local function IsRedUnmetRequirementLine(fontString, ignoreLevel)
     if not fontString or not fontString.GetText then return false end
     local text = fontString:GetText()
@@ -177,11 +196,15 @@ local function IsRedUnmetRequirementLine(fontString, ignoreLevel)
         return false
     end
     local ltext = text:lower()
+    -- A broken item's durability line is red too: not a requirement
     local isDurability = ltext:find("durability") or ltext:find("haltbarkeit")
+        or FindLine(ltext, DURABILITY_LINE)
     if isDurability then return false end
+    -- The level line in any client language (the client's own format)
     local isLevel = ignoreLevel and (
         ltext:find("require.*level") or ltext:find("benötigt.*stufe")
         or ltext:find("level%s*%d+") or ltext:find("stufe%s*%d+")
+        or FindLine(ltext, LEVEL_LINE)
     )
     return not isLevel
 end
@@ -431,9 +454,29 @@ function GSI_OptimizationEngine:HasUniqueConflict(candLink, setup, targetSlotID,
     return false
 end
 
+-- Items above the character's level count as usable (Settings, off by
+-- default): Best in Bag and its Equip buttons offer them, upgrade toasts
+-- show them however far above your level they are. Putting one on is still
+-- the game's call: a refused item goes back to the bag.
+function GSI_OptimizationEngine:IgnoresLevelRequirement()
+    return GearSetImproverDB ~= nil and GearSetImproverDB.ignoreLevelRequirement == true
+end
+
+function GSI_OptimizationEngine:SetIgnoreLevelRequirement(enabled)
+    if not GearSetImproverDB then GearSetImproverDB = {} end
+    GearSetImproverDB.ignoreLevelRequirement = enabled and true or false
+    self:ResetCache()
+    -- The bags are scanned again with the new rule
+    if GSI_UI and GSI_UI.MarkScanStale then pcall(GSI_UI.MarkScanStale, GSI_UI) end
+    if GSI_UI and GSI_UI.RefreshPanel and GSI_UI.mainFrame and GSI_UI.mainFrame:IsShown() then
+        pcall(GSI_UI.RefreshPanel, GSI_UI, true)
+    end
+end
+
 -- Checks if an item can be equipped by the player (class, level, armor type, weapon skill, tooltip requirements)
 function GSI_OptimizationEngine:IsItemUsableForPlayer(link, bag, slot, ignoreLevel)
     if not link or link == "" then return false end
+    ignoreLevel = ignoreLevel or self:IgnoresLevelRequirement()
 
     local _, _, _, _, _, _, _, _, equipLoc, _, _, classID, subClassID = GetItemInfo(link)
     if not classID then

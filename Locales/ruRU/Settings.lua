@@ -248,3 +248,10 @@ GSI_AddTranslations("ruRU", {
     ["Picking a mode or a spec in the GSI window's header (or /gsi mode, /gsi spec) puts on that spec's set for those weights, after combat if you are fighting. A spec without a set for them: its only set, or you choose one."] = "Выбор режима или специализации в шапке окна GSI (или /gsi mode, /gsi spec) надевает комплект этой специализации для этих весов, в бою — после боя. Если такого комплекта нет: единственный комплект специализации или выбор из нескольких.",
     ["Putting on one of the sets on the spec pages (with the Equipment Manager, another addon or GSI) makes its spec the one scored and turns its weights on. The spec your talents play goes back to Auto."] = "Когда вы надеваете комплект со страниц специализаций (через менеджер экипировки, другой аддон или GSI), его специализация становится оцениваемой и включаются его веса. Специализация ваших текущих талантов возвращает режим «Авто».",
 })
+
+-- Item level requirement option
+GSI_AddTranslations("ruRU", {
+    ["Ignore item level requirements"] = "Игнорировать требование уровня",
+    ["Ignore item level requirements (items above your level count as usable)"] = "Игнорировать требование уровня (предметы выше вашего уровня считаются доступными)",
+    ["Items above your level count as usable: Best in Bag and its Equip buttons offer them, and upgrade toasts show them however far above your level they are. The game decides whether one can be put on; an item it refuses goes back to the bag. Tooltips and Clean-up always compare them."] = "Предметы выше вашего уровня считаются доступными: «Лучшее в сумках» и его кнопки «Надеть» предлагают их, а уведомления об улучшениях показываются, на сколько бы уровней выше они ни были. Можно ли надеть предмет, решает игра; если она откажет, предмет вернётся в сумку. Подсказки и «Очистка» сравнивают такие предметы всегда.",
+})

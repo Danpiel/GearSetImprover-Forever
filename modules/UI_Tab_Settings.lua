@@ -236,6 +236,27 @@ function GSI_UI:DrawSettings(parent)
     cbMerchantOverlay:SetScript("OnLeave", function() GameTooltip:Hide() end)
     GSI_UI.cbMerchantOverlay = cbMerchantOverlay
 
+    local cbIgnoreLevel = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
+    cbIgnoreLevel:SetPoint("TOPLEFT", cbMerchantOverlay, "BOTTOMLEFT", 0, -6)
+    if self.SkinCheckbox then self:SkinCheckbox(cbIgnoreLevel) end
+    cbIgnoreLevel.text = self:CreateText(cbIgnoreLevel, "BODY", L["Ignore item level requirements"])
+    cbIgnoreLevel.text:SetPoint("LEFT", cbIgnoreLevel, "RIGHT", 6, 0)
+    cbIgnoreLevel.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
+    cbIgnoreLevel.text:SetJustifyH("LEFT")
+    if cbIgnoreLevel.text.SetWordWrap then cbIgnoreLevel.text:SetWordWrap(true) end
+    cbIgnoreLevel:SetScript("OnClick", function(selfBtn)
+        if GSI_OptimizationEngine and GSI_OptimizationEngine.SetIgnoreLevelRequirement then
+            GSI_OptimizationEngine:SetIgnoreLevelRequirement(selfBtn:GetChecked() and true or false)
+        end
+    end)
+    cbIgnoreLevel:SetScript("OnEnter", function(selfBtn)
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["Ignore item level requirements"], 1, 0.82, 0)
+        GameTooltip:AddLine(L["Items above your level count as usable: Best in Bag and its Equip buttons offer them, and upgrade toasts show them however far above your level they are. The game decides whether one can be put on; an item it refuses goes back to the bag. Tooltips and Clean-up always compare them."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    cbIgnoreLevel:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     -- Specs, Equipment Sets & Weights: one card per spec holds everything
     -- tied to it: the tooltip lines scored against the gear you wear (the
     -- "orientations"), the spec's Equipment Sets with the weights each one
@@ -248,7 +269,7 @@ function GSI_UI:DrawSettings(parent)
     local UpdateSettingsLayoutAndSync
 
     local setHeader = self:CreateText(scrollChild, "CARD_TITLE", L["Specs, Equipment Sets & Weights"])
-    setHeader:SetPoint("TOPLEFT", cbMerchantOverlay, "BOTTOMLEFT", 0, -20)
+    setHeader:SetPoint("TOPLEFT", cbIgnoreLevel, "BOTTOMLEFT", 0, -20)
     setHeader:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
     if setHeader.SetWordWrap then setHeader:SetWordWrap(true) end
 
@@ -791,6 +812,7 @@ function GSI_UI:DrawSettings(parent)
 
         cbDisableChat:SetChecked(GearSetImproverDB and GearSetImproverDB.disableChatOutput == true)
         cbMerchantOverlay:SetChecked(not (GearSetImproverDB and GearSetImproverDB.merchantOverlayEnabled == false))
+        cbIgnoreLevel:SetChecked(GearSetImproverDB and GearSetImproverDB.ignoreLevelRequirement == true)
         for _, cb in ipairs(profileCheckboxes) do
             local checked = false
             if GearSetImproverDB and GearSetImproverDB.tooltipProfiles and GearSetImproverDB.tooltipProfiles[playerClass] then

@@ -142,6 +142,16 @@ local function BuildGeneral(pageName, parent, yOffset)
             function() return Flag("includeSituational", true) end,
             function(v) DB().includeSituational = v and true or false; ResetScores() end,
             L["Effects such as bonuses against Undead or Dragonkin count in the score."]); y = y - h
+        _, h = W:Toggle(parent, L["Ignore item level requirements"], y,
+            function() return Flag("ignoreLevelRequirement", false) end,
+            function(v)
+                if GSI_OptimizationEngine and GSI_OptimizationEngine.SetIgnoreLevelRequirement then
+                    GSI_OptimizationEngine:SetIgnoreLevelRequirement(v and true or false)
+                else
+                    DB().ignoreLevelRequirement = v and true or false
+                end
+            end,
+            L["Items above your level count as usable: Best in Bag and its Equip buttons offer them, and upgrade toasts show them however far above your level they are. The game decides whether one can be put on; an item it refuses goes back to the bag. Tooltips and Clean-up always compare them."]); y = y - h
         _, h = W:Toggle(parent, L["Save Equipment Sets when GSI equips gear"], y,
             function() return Flag("autoSaveEquipmentSet", true) end,
             function(v) DB().autoSaveEquipmentSet = v and true or false end,
