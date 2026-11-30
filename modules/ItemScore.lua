@@ -550,7 +550,19 @@ function GSI_ItemScore:Calculate(itemLink, overrideSpecIndex, overrideWeights, o
     -- 2. Weapons & Ranged (Druid Cat/Bear receive normalized weapon DPS)
     local isWand = false
     if equipLoc == "INVTYPE_RANGED" or equipLoc == "INVTYPE_RANGEDRIGHT" then
-        if itemSubType then
+        -- Locale-independent: weapon class + wand subclass IDs. The localized
+        -- subtype name is only the fallback when the IDs are unavailable.
+        local classID, subClassID = wClassID, wSubClassID
+        if classID == nil or subClassID == nil then
+            local _, _, _, _, _, instClassID, instSubClassID = GetItemInfoInstant(itemLink)
+            classID = classID or instClassID
+            subClassID = subClassID or instSubClassID
+        end
+        local weaponClassID = (Enum and Enum.ItemClass and Enum.ItemClass.Weapon) or 2
+        local wandSubClassID = (Enum and Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Wand) or 19
+        if type(classID) == "number" and type(subClassID) == "number" then
+            isWand = (classID == weaponClassID and subClassID == wandSubClassID)
+        elseif type(itemSubType) == "string" then
             local subLower = itemSubType:lower()
             if subLower:find("wand") or subLower:find("zauberstab") then
                 isWand = true

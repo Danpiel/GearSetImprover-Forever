@@ -1,6 +1,7 @@
 -- ============================================================
 -- GearSetImprover - TooltipScanner.lua (WoW Forever 1.60.1)
--- EN/DE/RU tooltip stat & weapon DPS/speed parser.
+-- Tooltip stat & weapon DPS/speed parser: client GlobalStrings patterns
+-- (any language) first, EN/DE and RU text patterns as the fallback.
 -- ============================================================
 
 GSI_TooltipScanner = GSI_TooltipScanner or {}
@@ -331,6 +332,436 @@ local function ParseRussianLine(l, stats, apiFound)
     return found, universal
 end
 GSI_ItemScore.ParseRussianLine = ParseRussianLine
+
+-- ------------------------------------------------------------
+-- Locale-independent matching from the client's own GlobalStrings
+-- (ITEM_MOD_STAMINA = "%c%s Stamina", DURABILITY_TEMPLATE = "Durability %d / %d", ...).
+-- The tooltip is built from these same format strings, so turning them into Lua
+-- patterns matches the lines on any client language. Each global is looked up
+-- with _G at runtime and may be missing; every pattern is built once (lazily),
+-- lower-cased with LowerUTF8 like the tooltip text, and validated with pcall.
+-- The EN/DE scraper and ParseRussianLine stay as the fallback for lines that
+-- none of these patterns handles (equip-effect free text has no global string).
+-- ------------------------------------------------------------
+local FMT_NUM = "\1NUM" -- argument marker: capture as a number
+local FMT_STR = "\1STR" -- argument marker: capture as text
+local NUM_CAPTURE = "([%d][%d%.,]*)"
+
+local function EscapePattern(s)
+    return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"))
+end
+
+local function NormalizeTooltipText(s)
+    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    s = LowerUTF8(s)
+    return s:match("^%s*(.-)%s*$") or s
+end
+
+local function CommonPrefix(list)
+    local p = list[1] or ""
+    for k = 2, #list do
+        local s = list[k]
+        local n = 0
+        while n < #p and n < #s and p:byte(n + 1) == s:byte(n + 1) do n = n + 1 end
+        p = p:sub(1, n)
+    end
+    return p
+end
+
+-- Counts the format specifiers inside a grammar code such as "|3-6(%s)".
+local function CountFormatArgs(s)
+    local n = 0
+    for conv in s:gmatch("%%[%d%$]*[%-%+ #0]*%d*%.?%d*([%a%%])") do
+        if conv ~= "%" then n = n + 1 end
+    end
+    return n
+end
+
+-- Turns a printf-style format string into a Lua pattern.
+-- opts.subs[argIndex] = FMT_NUM | FMT_STR | literal text (argument index as in
+-- printf, positional "%2$d" respected); %d/%i/%u/%f/%g/%e capture numbers,
+-- %c captures the sign, %s is skipped (".-") unless opts.numericS or a sub says otherwise.
+-- opts.anchor: "start" (always "^") or "value" ("^" when the format begins with a value).
+-- opts.anchorEnd, opts.needPercent (format must contain a literal "%%"),
+-- opts.numCount (exact number of number captures).
+-- Returns { pat, caps = { {kind, arg}, ... }, sorted = capture indices by argument } or nil.
+local function FormatToPattern(fmt, opts)
+    if type(fmt) ~= "string" or fmt == "" then return nil end
+    opts = opts or {}
+    local subs = opts.subs or {}
+    local s = NormalizeTooltipText(fmt)
+    if s == "" then return nil end
+    if opts.needPercent and not s:find("%%%%") then return nil end
+
+    local out, caps = {}, {}
+    local literalLen, numCount, seq = 0, 0, 0
+    local i, len = 1, #s
+
+    local function Literal(text)
+        if text ~= "" then
+            out[#out + 1] = EscapePattern(text)
+            literalLen = literalLen + #(text:gsub("%s", ""))
+        end
+    end
+    local function Capture(kind, argIdx, pat)
+        caps[#caps + 1] = { kind = kind, arg = argIdx }
+        out[#out + 1] = pat
+        if kind == "num" then numCount = numCount + 1 end
+    end
+    local function Argument(argIdx, conv)
+        local sub = subs[argIdx]
+        if type(sub) == "string" and sub ~= FMT_NUM and sub ~= FMT_STR then
+            out[#out + 1] = EscapePattern(NormalizeTooltipText(sub))
+        elseif conv == "c" then
+            Capture("sign", argIdx, "([%+%-]?)")
+        elseif sub == FMT_NUM or conv == "d" or conv == "i" or conv == "u" or conv == "f"
+            or conv == "g" or conv == "e" or (conv == "s" and opts.numericS and sub ~= FMT_STR) then
+            Capture("num", argIdx, NUM_CAPTURE)
+        elseif sub == FMT_STR then
+            Capture("str", argIdx, FMT_STR) -- resolved after the loop
+        else
+            out[#out + 1] = ".-"
+        end
+    end
+
+    while i <= len do
+        local c = s:sub(i, i)
+        if c == "%" then
+            local posStr, conv, nextI = s:match("^%%(%d*%$?)[%-%+ #0]*%d*%.?%d*([%a%%])()", i)
+            if not conv then
+                Literal("%")
+                i = i + 1
+            elseif conv == "%" then
+                Literal("%")
+                i = nextI
+            else
+                local argIdx
+                if posStr:sub(-1) == "$" then
+                    argIdx = tonumber(posStr:sub(1, -2)) or (seq + 1)
+                else
+                    seq = seq + 1
+                    argIdx = seq
+                end
+                Argument(argIdx, conv)
+                i = nextI
+            end
+        elseif c == "|" then
+            local code = s:sub(i + 1, i + 1)
+            local consumed = false
+            if code == "4" then
+                -- plural "|4singular:plural;" -> shared stem plus any word characters
+                local semi = s:find(";", i + 2, true)
+                if semi then
+                    local alts = {}
+                    for a in s:sub(i + 2, semi - 1):gmatch("[^:]+") do alts[#alts + 1] = a end
+                    Literal(CommonPrefix(alts))
+                    out[#out + 1] = "[^%s%d]*"
+                    i = semi + 1
+                    consumed = true
+                end
+            elseif code == "3" then
+                -- declension "|3-6(%s)": the inflected word differs from the argument
+                local _, e = s:find("^|3%-%d+%b()", i)
+                if e then
+                    local inner = s:sub(i, e)
+                    local n = CountFormatArgs(inner)
+                    if n == 1 then
+                        local innerPos = inner:match("%%(%d+)%$")
+                        local argIdx = innerPos and tonumber(innerPos) or (seq + 1)
+                        if not innerPos then seq = seq + 1 end
+                        local sub = subs[argIdx]
+                        if sub == FMT_STR then
+                            Capture("str", argIdx, FMT_STR)
+                        elseif sub == FMT_NUM then
+                            Capture("num", argIdx, NUM_CAPTURE)
+                        else
+                            out[#out + 1] = ".-"
+                        end
+                    else
+                        seq = seq + n
+                        out[#out + 1] = ".-"
+                    end
+                    i = e + 1
+                    consumed = true
+                end
+            elseif code == "2" then
+                -- French elision "|2 %s" ("de X" / "d'X")
+                out[#out + 1] = ".-"
+                i = i + 2
+                if s:sub(i, i) == " " then i = i + 1 end
+                consumed = true
+            elseif code:find("%d") then
+                -- other grammar codes ("|1a;b;", Korean particles ...)
+                local _, e = s:find("^|%d[^;]*;[^;]*;", i)
+                if e then
+                    out[#out + 1] = ".-"
+                    i = e + 1
+                    consumed = true
+                end
+            elseif code == "n" then
+                out[#out + 1] = "%s*"
+                i = i + 2
+                consumed = true
+            end
+            if not consumed then
+                Literal("|")
+                i = i + 1
+            end
+        else
+            Literal(c)
+            i = i + 1
+        end
+    end
+
+    -- A format that is nothing but placeholders would match any line
+    if literalLen < 2 then return nil end
+    if opts.numCount and numCount ~= opts.numCount then return nil end
+    -- Text capture: lazy in the middle, greedy when nothing follows it
+    for k = 1, #out do
+        if out[k] == FMT_STR then
+            out[k] = (k == #out) and "(.+)" or "(.-)"
+        end
+    end
+
+    local pat = table.concat(out)
+    local anchor = opts.anchor
+    if anchor == "start" or (anchor == "value" and (s:find("^%%") or s:find("^[%+%-]%%"))) then
+        pat = "^" .. pat
+    end
+    if opts.anchorEnd then pat = pat .. "$" end
+    if not pcall(string.find, "", pat) then return nil end
+
+    local sorted = {}
+    for k = 1, #caps do sorted[k] = k end
+    table.sort(sorted, function(a, b)
+        if caps[a].arg ~= caps[b].arg then return caps[a].arg < caps[b].arg end
+        return a < b
+    end)
+    return { pat = pat, caps = caps, sorted = sorted }
+end
+GSI_ItemScore.FormatToPattern = FormatToPattern
+
+-- Matches a normalized line; returns nil or { nums = {...}, strs = {...}, sign = 1|-1 }
+-- with numbers and text in argument order.
+local function MatchTemplate(t, l)
+    if not t then return nil end
+    local ok, c1, c2, c3, c4, c5 = pcall(string.match, l, t.pat)
+    if not ok or c1 == nil then return nil end
+    local raw = { c1, c2, c3, c4, c5 }
+    local res = { nums = {}, strs = {}, sign = 1 }
+    for _, k in ipairs(t.sorted) do
+        local v = raw[k]
+        local kind = t.caps[k].kind
+        if kind == "num" then
+            res.nums[#res.nums + 1] = v
+        elseif kind == "str" then
+            res.strs[#res.strs + 1] = v
+        elseif kind == "sign" and v == "-" then
+            res.sign = -1
+        end
+    end
+    return res
+end
+GSI_ItemScore.MatchTemplate = MatchTemplate
+
+local GLOBAL_SKIP_DEFS = {
+    -- Lines that carry numbers but are never item stats
+    { "DURABILITY_TEMPLATE" }, { "ITEM_MIN_LEVEL" }, { "ITEM_LEVEL" }, { "ITEM_REQ_SKILL" },
+    { "ITEM_REQ_REPUTATION" }, { "ITEM_CLASSES_ALLOWED" }, { "ITEM_RACES_ALLOWED" },
+    { "ITEM_SET_BONUS" }, { "ITEM_SET_BONUS_GRAY" }, { "ITEM_SET_NAME", anchorEnd = true },
+    { "ENCHANTED_TOOLTIP_LINE" }, { "ITEM_SOCKET_BONUS" }, { "ITEM_UNIQUE_MULTIPLE" },
+    { "ITEM_SPELL_CHARGES" }, { "ITEM_SPELL_TRIGGER_ONUSE" }, { "ITEM_SPELL_TRIGGER_ONPROC" },
+}
+
+-- First match wins per line, so specific wordings come before general ones.
+-- value = value-first line ("+10 Stamina"), anchored at the line start;
+-- percent = only when the client's text is a flat percentage (never a raw rating).
+local GLOBAL_STAT_DEFS = {
+    { "ITEM_MOD_FERAL_ATTACK_POWER", "FeralAttackPower" },
+    { "ITEM_MOD_RANGED_ATTACK_POWER", "RangedAttackPower" },
+    { "ITEM_MOD_ATTACK_POWER", "AttackPower" },
+    { "ITEM_MOD_SPELL_HEALING_DONE", "HealingPower" },
+    { "ITEM_MOD_SPELL_DAMAGE_DONE", "SpellPower" },
+    { "ITEM_MOD_SPELL_POWER", "SpellPower", universal = true },
+    { "ITEM_MOD_SPELL_PENETRATION", "SpellPenetration" },
+    { "ITEM_MOD_MANA_REGENERATION", "MP5" },
+    { "ITEM_MOD_HEALTH_REGENERATION", "HP5" },
+    { "ITEM_MOD_HEALTH_REGEN", "HP5" },
+    { "ITEM_MOD_BLOCK_VALUE", "BlockValue" },
+    { "ITEM_MOD_CRIT_MELEE_RATING", "Crit", percent = true },
+    { "ITEM_MOD_CRIT_RANGED_RATING", "Crit", percent = true },
+    { "ITEM_MOD_CRIT_SPELL_RATING", "Crit", percent = true },
+    { "ITEM_MOD_CRIT_RATING", "Crit", percent = true },
+    { "ITEM_MOD_HIT_MELEE_RATING", "Hit", percent = true },
+    { "ITEM_MOD_HIT_RANGED_RATING", "Hit", percent = true },
+    { "ITEM_MOD_HIT_SPELL_RATING", "Hit", percent = true },
+    { "ITEM_MOD_HIT_RATING", "Hit", percent = true },
+    { "ITEM_MOD_HASTE_RATING", "Haste", percent = true },
+    { "ITEM_MOD_DODGE_RATING", "Dodge", percent = true },
+    { "ITEM_MOD_PARRY_RATING", "Parry", percent = true },
+    { "ITEM_MOD_BLOCK_RATING", "Block", percent = true },
+    { "ITEM_MOD_EXPERTISE_RATING", "AvoidanceReduction", percent = true },
+    { "ITEM_MOD_STAMINA", "Stamina", value = true },
+    { "ITEM_MOD_AGILITY", "Agility", value = true },
+    { "ITEM_MOD_STRENGTH", "Strength", value = true },
+    { "ITEM_MOD_INTELLECT", "Intellect", value = true },
+    { "ITEM_MOD_SPIRIT", "Spirit", value = true },
+    { "ITEM_MOD_MANA", "Mana", value = true },
+    { "ARMOR_TEMPLATE", "Armor", value = true, max = true },
+    { "ITEM_MOD_EXTRA_ARMOR", "Armor", value = true, max = true },
+    { "SHIELD_BLOCK_TEMPLATE", "BlockValue", value = true },
+}
+
+local RESIST_SCHOOL_STATS = {
+    [2] = "FireResist", [3] = "NatureResist", [4] = "FrostResist", [5] = "ShadowResist", [6] = "ArcaneResist",
+}
+local RESIST_ALL_STATS = { "FireResist", "NatureResist", "FrostResist", "ShadowResist", "ArcaneResist" }
+
+local _globalMatchers = nil
+
+local function GetGlobalMatchers()
+    if _globalMatchers then return _globalMatchers end
+    local m = { skip = {}, stats = {}, resistSingle = nil, resistAll = nil, resistNamed = {},
+                schoolNames = {}, dps = nil, speed = {} }
+
+    for _, def in ipairs(GLOBAL_SKIP_DEFS) do
+        local t = FormatToPattern(_G[def[1]], { anchor = "start", anchorEnd = def.anchorEnd })
+        if t then m.skip[#m.skip + 1] = t end
+    end
+
+    for _, def in ipairs(GLOBAL_STAT_DEFS) do
+        local t = FormatToPattern(_G[def[1]], {
+            numericS = true, numCount = 1, needPercent = def.percent,
+            anchor = def.value and "value" or nil,
+        })
+        if t then
+            t.stat, t.universal, t.max = def[2], def.universal, def.max
+            m.stats[#m.stats + 1] = t
+        end
+    end
+
+    -- Resistances: "%c%d %s Resistance" with the school name as text, "+%d to All Resistances"
+    m.resistSingle = FormatToPattern(_G.ITEM_RESIST_SINGLE, {
+        subs = { [2] = FMT_NUM, [3] = FMT_STR }, numCount = 1, anchor = "value",
+    })
+    m.resistAll = FormatToPattern(_G.ITEM_RESIST_ALL, { numericS = true, numCount = 1, anchor = "value" })
+    for n, stat in pairs(RESIST_SCHOOL_STATS) do
+        local names = {}
+        for _, key in ipairs({ "SPELL_SCHOOL" .. n .. "_CAP", "SPELL_SCHOOL" .. n .. "_NAME",
+                               "RESISTANCE" .. n .. "_NAME", "DAMAGE_SCHOOL" .. n }) do
+            local v = _G[key]
+            if type(v) == "string" and v ~= "" then
+                names[#names + 1] = NormalizeTooltipText(v)
+            end
+        end
+        m.schoolNames[stat] = names
+        -- "+10 Fire Resistance" built from the full resistance name
+        local full = _G["RESISTANCE" .. n .. "_NAME"]
+        if type(full) == "string" and full ~= "" then
+            local pat = "^[%+%-]?" .. NUM_CAPTURE .. "%s+" .. EscapePattern(NormalizeTooltipText(full))
+            if pcall(string.find, "", pat) then
+                m.resistNamed[#m.resistNamed + 1] = {
+                    pat = pat, stat = stat, caps = { { kind = "num", arg = 1 } }, sorted = { 1 },
+                }
+            end
+        end
+    end
+
+    -- Weapon DPS "(%.1f damage per second)" and speed ("Speed 2.60" / "Speed %.2f")
+    m.dps = FormatToPattern(_G.DPS_TEMPLATE, { numericS = true, numCount = 1 })
+    for _, key in ipairs({ "WEAPON_SPEED", "SPEED" }) do
+        local g = _G[key]
+        if type(g) == "string" and g ~= "" then
+            local t
+            if g:find("%", 1, true) then
+                t = FormatToPattern(g, { numericS = true, numCount = 1, anchor = "start" })
+            else
+                local pat = "^" .. EscapePattern(NormalizeTooltipText(g)) .. "%s*:?%s*" .. NUM_CAPTURE
+                if #NormalizeTooltipText(g) >= 2 and pcall(string.find, "", pat) then
+                    t = { pat = pat, caps = { { kind = "num", arg = 1 } }, sorted = { 1 } }
+                end
+            end
+            if t then m.speed[#m.speed + 1] = t end
+        end
+    end
+
+    _globalMatchers = m
+    return m
+end
+
+local function ResistStatForName(m, name)
+    if type(name) ~= "string" then return nil end
+    name = name:match("^%s*(.-)%s*$")
+    if not name or #name < 2 then return nil end
+    for stat, names in pairs(m.schoolNames) do
+        for _, cand in ipairs(names) do
+            if cand == name or (#name >= 3 and cand:find(name, 1, true))
+               or (#cand >= 3 and name:find(cand, 1, true)) then
+                return stat
+            end
+        end
+    end
+    return nil
+end
+
+-- Handles one raw tooltip line with the GlobalStrings patterns.
+-- Returns handled (skip the EN/DE/RU fallback for this line), found, universalSpellPower.
+local function ScanGlobalStringLine(line, stats, apiFound)
+    local m = GetGlobalMatchers()
+    local l = NormalizeTooltipText(line)
+    if l == "" then return false, false, false end
+
+    for _, t in ipairs(m.skip) do
+        local ok, hit = pcall(string.find, l, t.pat)
+        if ok and hit then return true, false, false end
+    end
+
+    local function Add(stat, value)
+        if stats[stat] == nil then return end
+        if not apiFound[stat] then
+            stats[stat] = stats[stat] + value
+        end
+    end
+
+    for _, t in ipairs(m.stats) do
+        local r = MatchTemplate(t, l)
+        if r and r.nums[1] then
+            local v = CleanNumber(r.nums[1]) * r.sign
+            if t.max then
+                if v > (stats[t.stat] or 0) then stats[t.stat] = v end
+            else
+                Add(t.stat, v)
+            end
+            return true, true, t.universal == true
+        end
+    end
+
+    local r = MatchTemplate(m.resistAll, l)
+    if r and r.nums[1] then
+        local v = CleanNumber(r.nums[1]) * r.sign
+        for _, stat in ipairs(RESIST_ALL_STATS) do Add(stat, v) end
+        return true, true, false
+    end
+    r = MatchTemplate(m.resistSingle, l)
+    if r and r.nums[1] then
+        local stat = ResistStatForName(m, r.strs[1])
+        if stat then
+            Add(stat, CleanNumber(r.nums[1]) * r.sign)
+            return true, true, false
+        end
+    end
+    for _, t in ipairs(m.resistNamed) do
+        r = MatchTemplate(t, l)
+        if r and r.nums[1] then
+            Add(t.stat, CleanNumber(r.nums[1]))
+            return true, true, false
+        end
+    end
+
+    return false, false, false
+end
+GSI_ItemScore.ScanGlobalStringLine = ScanGlobalStringLine
+
 -- Checks if an item is currently equipped by the player (prevents cap double-addition)
 local function IsItemCurrentlyEquipped(itemLink, targetSlotID)
     local itemID = ExtractItemID(itemLink)
@@ -390,12 +821,33 @@ function GSI_ItemScore:GetWeaponInfo(itemLink)
     -- The speed sits in the right-hand text of the damage line ("Speed 3.60",
     -- ruRU "Скорость 3,60"), which the left-only scan never saw: read both.
     local tipName = _scanTooltip:GetName()
+    local gm = GetGlobalMatchers()
     for i = 1, _scanTooltip:NumLines() do
         local left = GetTooltipLine(_scanTooltip, i)
         local rightObj = _G[tipName .. "TextRight" .. i]
         local right = rightObj and rightObj:IsShown() and rightObj:GetText() or nil
         for _, line in ipairs({ left or "", right or "" }) do
             if line:find("%d") then
+                -- Client GlobalStrings first (DPS_TEMPLATE, WEAPON_SPEED / SPEED)
+                local gl = NormalizeTooltipText(line)
+                local gDps = MatchTemplate(gm.dps, gl)
+                if gDps and gDps.nums[1] and dps == 0 then
+                    dps = CleanNumber(gDps.nums[1])
+                end
+                local gSpeedFound = false
+                for _, t in ipairs(gm.speed) do
+                    local r = MatchTemplate(t, gl)
+                    if r and r.nums[1] then
+                        local v = CleanNumber(r.nums[1])
+                        if v > 0 then
+                            speed = v
+                            gSpeedFound = true
+                            break
+                        end
+                    end
+                end
+
+                -- EN/DE/RU text fallback
                 local dpsStr = line:match("%(([%d,%.]+)%s*[Ss]chaden pro [Ss]ekunde%)")
                             or line:match("%(([%d,%.]+)%s*damage per second%)")
                             or line:match("%(([%d,%.]+)%s*ед%.%s*урона в секунду%)")
@@ -410,7 +862,7 @@ function GSI_ItemScore:GetWeaponInfo(itemLink)
                             or line:match("[Ss]peed%s+([%d,%.]+)")
                             or line:match("Скорость%s+([%d,%.]+)")
                             or line:match("скорость%s+([%d,%.]+)")
-                if spdStr then
+                if spdStr and not gSpeedFound then
                     speed = CleanNumber(spdStr)
                 end
             end
@@ -484,6 +936,15 @@ function GSI_ItemScore:GetParsedStats(itemLink)
     if ok and numLines >= 2 then
         for i = 1, numLines do
             local line = GetTooltipLine(_scanTooltip, i)
+            -- Any client language first: the client's own GlobalStrings patterns.
+            -- A line they handle (a stat, or a requirement/durability/set/use line)
+            -- skips the RU / EN-DE text fallback below, so nothing is counted twice.
+            if line and line:find("%d") then
+                local handled, gFound, gUniversal = ScanGlobalStringLine(line, stats, apiFoundStats)
+                if gFound then foundAnyStat = true end
+                if gUniversal then hasUniversalSP = true end
+                if handled then line = nil end
+            end
             -- Skip digit-free lines immediately to cut regex work
             if line and line:find("%d") and line:find("[\208\209]") then
                 -- Cyrillic line: Russian client

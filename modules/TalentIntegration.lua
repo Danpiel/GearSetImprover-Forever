@@ -161,11 +161,26 @@ local TALENT_DEFINITIONS = {
     },
 }
 
+-- English/German name -> the talents with that name (Precision is a Mage, a
+-- Paladin and a Rogue talent): the player's class one is used, found by its
+-- spell and node IDs, so it works in every client language.
 local PATTERN_ALIASES = {}
 for _, def in pairs(TALENT_DEFINITIONS) do
     for _, pat in ipairs(def.patterns) do
-        PATTERN_ALIASES[LowerUTF8(pat)] = def
+        local key = LowerUTF8(pat)
+        PATTERN_ALIASES[key] = PATTERN_ALIASES[key] or {}
+        table.insert(PATTERN_ALIASES[key], def)
     end
+end
+
+local function AliasDef(key)
+    local defs = PATTERN_ALIASES[key]
+    if not defs then return nil end
+    local class = ResolvePlayerClass()
+    for _, def in ipairs(defs) do
+        if def.class == class then return def end
+    end
+    return defs[1]
 end
 
 -- General talent modifier rules for WoW Forever 1.60.1
@@ -532,7 +547,7 @@ end
 function GSI_TalentIntegration:GetTalentRankByPattern(pattern, fallbackTab, fallbackTier, fallbackCol, exactOnly, explicitConfigID)
     if not pattern then return nil end
     local patLower = LowerUTF8(pattern)
-    local def = PATTERN_ALIASES[patLower]
+    local def = AliasDef(patLower)
     if def then
         return self:GetTalentRankByDef(def, explicitConfigID)
     end

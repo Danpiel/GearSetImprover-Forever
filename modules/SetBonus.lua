@@ -382,6 +382,59 @@ GSI_SetBonus.Sets = {
 
 local _setNameCache = {}
 
+-- The sets above by their item set ID (Wowhead, WoW Forever: the original ID
+-- and the Forever rework's), so an item's set is known in any client
+-- language. Other sets take their bonuses from SetBonusData.lua (Wowhead).
+local SET_ID_CANON = {
+    [189] = "Battlegear of Valor", [1682] = "Battlegear of Valor",
+    [184] = "Shadowcraft Armor", [1677] = "Shadowcraft Armor",
+    [181] = "Magister's Regalia", [1670] = "Magister's Regalia",
+    [185] = "Wildheart Raiment", [1666] = "Wildheart Raiment",
+    [187] = "The Elements", [1678] = "The Elements",
+    [186] = "Beaststalker Armor", [1668] = "Beaststalker Armor",
+    [182] = "Devout Garb", [1674] = "Devout Garb",
+    [188] = "Lightforge Armor", [1672] = "Lightforge Armor",
+    [183] = "Dreadmist Raiment", [1680] = "Dreadmist Raiment",
+    [143] = "Devilsaur Armor", [1793] = "Devilsaur Armor",
+    [421] = "Bloodvine Garb",
+    [144] = "Ironfeather Armor",
+    [142] = "Stormshroud Armor",
+    [141] = "Volcanic Armor", [1789] = "Volcanic Armor",
+    [489] = "Black Dragonscale", [1792] = "Black Dragonscale",
+    [511] = "Battlegear of Heroism", [1778] = "Battlegear of Heroism",
+    [516] = "Soulforge Armor", [1673] = "Soulforge Armor",
+    [515] = "Beastmaster Armor", [1669] = "Beastmaster Armor",
+    [512] = "Darkmantle Armor", [1676] = "Darkmantle Armor",
+    [514] = "Vestments of the Virtuous", [1675] = "Vestments of the Virtuous",
+    [519] = "The Five Thunders", [1679] = "The Five Thunders",
+    [517] = "Sorcerer's Regalia", [1671] = "Sorcerer's Regalia",
+    [518] = "Deathmist Raiment", [1681] = "Deathmist Raiment",
+    [513] = "Feralheart Raiment", [1667] = "Feralheart Raiment",
+    [41] = "Dal'Rend's Arms", [1784] = "Dal'Rend's Arms",
+    [121] = "Cadaverous Garb",
+    [122] = "Necropile Raiment", [1787] = "Necropile Raiment",
+    [123] = "Bloodmail Regalia", [1788] = "Bloodmail Regalia",
+    [124] = "Deathbone Guardian", [1786] = "Deathbone Guardian",
+}
+GSI_SetBonus.SET_ID_CANON = SET_ID_CANON
+GSI_SetBonus._dbDefs = {}
+
+-- The set an item belongs to by its set ID: a set above (its English name),
+-- else one of Wowhead's (SetBonusData.lua) under the client's name for it.
+local function SetFromID(itemSetID, localName)
+    local canon = SET_ID_CANON[itemSetID]
+    if canon and GSI_SetBonus.Sets[canon] then return canon end
+    local db = GSI_SetBonusDB and GSI_SetBonusDB[itemSetID]
+    if db and db.t then
+        local key = (localName and localName ~= "") and localName or db.name
+        if not GSI_SetBonus.Sets[key] and not GSI_SetBonus._dbDefs[key] then
+            GSI_SetBonus._dbDefs[key] = { type = "wowhead", setID = itemSetID, thresholds = db.t }
+        end
+        return key
+    end
+    return nil
+end
+
 -- ------------------------------------------------------------
 -- Learned sets. The table above is keyed by English and German set names,
 -- so on another client (ruRU) no set was ever found and no bonus counted.
@@ -459,6 +512,9 @@ function GSI_SetBonus:GetSetDefinition(setName)
         return self.Sets[def.alias], def.alias
     end
     if not def then
+        def = self._dbDefs[setName]
+    end
+    if not def then
         def = self._learnedDefs[setName]
         if not def then
             local learned = GearSetImproverDB and GearSetImproverDB.learnedSets and GearSetImproverDB.learnedSets[setName]
@@ -497,6 +553,12 @@ function GSI_SetBonus:GetSetNameFromLink(itemLink)
             if setInfo and type(setInfo) == "table" and setInfo.name then setName = setInfo.name end
         elseif GetItemSetInfo then
             setName = GetItemSetInfo(itemSetID)
+        end
+        -- A known set by its ID, whatever the client's language
+        local known = SetFromID(itemSetID, setName)
+        if known then
+            _setNameCache[itemLink] = known
+            return known
         end
         if setName and setName ~= "" then
             _setNameCache[itemLink] = setName

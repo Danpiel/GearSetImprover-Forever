@@ -241,13 +241,86 @@ local function HasUnmetRequirements(link, bag, slot, ignoreLevel)
     return false
 end
 
--- Parses a single tooltip text line for Unique / Unique-Equipped tags (EN & DE)
+-- A client format string as an anchored Lua pattern, lower case: %d and %s
+-- become captures. Returns the pattern and, per capture, its argument
+-- number (positional %2$s keeps the language's own word order).
+local function FormatToCaptures(fmt)
+    if type(fmt) ~= "string" or fmt == "" then return nil end
+    local order = {}
+    local p = fmt:gsub("|4[^;]*;", "\3")
+    p = p:gsub("%%(%d*)%$?([ds])", function(pos, kind)
+        order[#order + 1] = tonumber(pos) or (#order + 1)
+        return kind == "d" and "\1" or "\2"
+    end)
+    p = p:gsub("%%%%", "%%")
+    p = p:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+    p = p:gsub("\1", "(%%d+)"):gsub("\2", "(.-)"):gsub("\3", ".-")
+    return "^" .. p:lower() .. "$", order
+end
+
+-- The client's Unique texts, built on first use
+local uniqueCache
+local function UniqueTexts()
+    if uniqueCache then return uniqueCache end
+    uniqueCache = { plain = {}, count = {}, family = {}, familyCount = {} }
+    for _, name in ipairs({ "ITEM_UNIQUE", "ITEM_UNIQUE_EQUIPPABLE" }) do
+        local s = _G[name]
+        if type(s) == "string" and s ~= "" and not s:find("%%") then uniqueCache.plain[s:lower()] = true end
+    end
+    local function Add(list, name, wanted)
+        local pat, order = FormatToCaptures(_G[name])
+        if pat and #order == wanted then list[#list + 1] = { pat = pat, order = order } end
+    end
+    Add(uniqueCache.count, "ITEM_UNIQUE_MULTIPLE", 1)
+    Add(uniqueCache.count, "ITEM_UNIQUE_EQUIPPABLE_MULTIPLE", 1)
+    Add(uniqueCache.family, "ITEM_LIMIT_CATEGORY", 1)
+    Add(uniqueCache.family, "ITEM_UNIQUE_EQUIPPABLE_CATEGORY", 1)
+    Add(uniqueCache.familyCount, "ITEM_LIMIT_CATEGORY_MULTIPLE", 2)
+    Add(uniqueCache.familyCount, "ITEM_UNIQUE_EQUIPPABLE_CATEGORY_MULTIPLE", 2)
+    return uniqueCache
+end
+
+-- The captures of the first of the client's texts of a kind that matches, in
+-- argument order; for family and count: family, count. nil without a match.
+local function UniqueMatch(kind, lower)
+    for _, e in ipairs(UniqueTexts()[kind]) do
+        local ok, a, b = pcall(string.match, lower, e.pat)
+        if ok and a then
+            local caps, out = { a, b }, {}
+            for i, pos in ipairs(e.order) do out[pos] = caps[i] end
+            if kind == "familyCount" then
+                local fam, cnt = out[1], out[2]
+                if tonumber(fam) and not tonumber(cnt) then fam, cnt = cnt, fam end
+                return fam, cnt
+            end
+            return out[1]
+        end
+    end
+    return nil
+end
+
+-- Parses a single tooltip text line for Unique / Unique-Equipped tags: the
+-- client's own texts first (any language), then English and German
 local function ParseUniqueLine(rawText)
     if not rawText or rawText == "" then return nil end
     local clean = rawText:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     clean = clean:gsub("^%s+", ""):gsub("%s+$", "")
     if clean == "" then return nil end
     local lower = clean:lower()
+
+    if UniqueTexts().plain[lower] then return true, 1, nil end
+    local un = UniqueMatch("count", lower)
+    if un then return true, tonumber(un) or 1, nil end
+    local ufam, ucnt = UniqueMatch("familyCount", lower)
+    if ufam then
+        ufam = ufam:gsub("^%s+", ""):gsub("%s+$", "")
+        if ufam ~= "" then return true, tonumber(ucnt) or 1, ufam end
+    end
+    ufam = UniqueMatch("family", lower)
+    if ufam then
+        ufam = ufam:gsub("^%s+", ""):gsub("%s+$", "")
+        if ufam ~= "" then return true, 1, ufam end
+    end
 
     if not lower:find("^unique") and not lower:find("^einzigartig") then
         return nil
@@ -900,7 +973,11 @@ local function GetItemSetupEntry(link, specIndex, effectiveMode, slotID, class, 
     local score = 0
     local isWand = false
     if equipLoc == "INVTYPE_RANGED" or equipLoc == "INVTYPE_RANGEDRIGHT" then
-        if itemSubType and (itemSubType:lower():find("wand") or itemSubType:lower():find("zauberstab")) then
+        -- Wands are weapon subclass 19 (any client language)
+        local _, _, _, _, _, cID, scID = GetItemInfoInstant(link)
+        if cID == 2 and scID == 19 then
+            isWand = true
+        elseif itemSubType and (itemSubType:lower():find("wand") or itemSubType:lower():find("zauberstab")) then
             isWand = true
         end
     end
