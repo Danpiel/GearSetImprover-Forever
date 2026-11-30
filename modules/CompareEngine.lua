@@ -234,13 +234,24 @@ function GSI_CompareEngine:GetSetSetup(setName, specIndex, overrideMode)
     end
     local effectiveMode = ResolveEffectiveMode(GetPlayerClassKey(), specIndex, overrideMode)
     local baseKey = tostring(specIndex) .. ":" .. tostring(effectiveMode)
+    -- A set item the client has no data for yet (in the bank, not seen this session) scores nothing: the set's
+    -- score would lack it, and every item for that slot would look like an upgrade by its whole score. Ask the
+    -- client for it and keep nothing until all are there.
+    local complete = true
+    for _, obj in pairs(entry.setup) do
+        if obj.link and not GetItemInfo(obj.link) then
+            complete = false
+            local id = tonumber(obj.link:match("item:(%d+)"))
+            if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+        end
+    end
     local base = entry.bases[baseKey]
     if base == nil then
         base = (GSI_OptimizationEngine and GSI_OptimizationEngine.EvaluateSetup
             and GSI_OptimizationEngine:EvaluateSetup(entry.setup, specIndex, effectiveMode)) or 0
-        entry.bases[baseKey] = base
+        if complete then entry.bases[baseKey] = base end
     end
-    return entry.setup, base
+    return entry.setup, base, complete
 end
 
 -- Compares itemLink against the best replacement slot in currentSetupObjs (or player's equipped gear).

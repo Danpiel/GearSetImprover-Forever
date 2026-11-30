@@ -600,10 +600,12 @@ local function AppendScoreToTooltip(tooltip, itemLink)
 
             GSI_IsProcessing = true
             local ok, _, _, newScore, delta, isBetter, targetSlotID, isLevelTooHigh, minLevel = pcall(function()
-                local setSetup, setBase = nil, nil
+                local setSetup, setBase, setComplete = nil, nil, true
                 if vsSetName then
-                    setSetup, setBase = GSI_CompareEngine:GetSetSetup(vsSetName, specIdx, modeVal)
+                    setSetup, setBase, setComplete = GSI_CompareEngine:GetSetSetup(vsSetName, specIdx, modeVal)
                     if not setSetup then vsSetName = nil end
+                    -- an item of the set is still loading: show this, but draw the tooltip anew next time
+                    if setComplete == false then shouldCache = false end
                 end
                 return GSI_CompareEngine:Compare(itemLink, setSetup, setBase, specIdx, modeVal)
             end)
