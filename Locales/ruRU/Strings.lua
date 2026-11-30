@@ -70,3 +70,52 @@ GSI_AddTranslations("ruRU", {
     ["EllesmereUI Bags"] = "EllesmereUI Bags",
     ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "Сумки, сумка реагентов и банк EllesmereUI, в виде сетки и списка.",
 })
+
+-- Added 2026-11-30
+GSI_AddTranslations("ruRU", {
+    -- modules/UI.lua
+    ["Recommendations"] = "Рекомендации",
+    ["Upgrades to go for"] = "Что стоит добыть",
+    -- modules/UI_Tab_Recs.lua
+    ["Drop"] = "Добыча",
+    ["Quest"] = "Задание",
+    ["Vendor"] = "Торговец",
+    ["Crafted"] = "Ремесло",
+    ["Reputation"] = "Репутация",
+    ["PvP"] = "PvP",
+    ["RECOMMENDATIONS"] = "РЕКОМЕНДАЦИИ",
+    ["Gear you can get in WoW Forever that beats what you wear, scored for your spec, and where it comes from."] = "Предметы, которые можно получить в WoW Forever и которые лучше надетого, с оценкой для вашей специализации и тем, где их взять.",
+    ["Where it comes from"] = "Где взять",
+    ["Required level"] = "Требуемый уровень",
+    ["Hide raids not open yet"] = "Скрыть ещё не открытые рейды",
+    ["Its raid opens on %s."] = "Его рейд откроется %s.",
+    ["Shift-click: link in chat, Ctrl-click: try on."] = "Shift+щелчок — ссылка в чат, Ctrl+щелчок — примерить.",
+    ["The item catalog is not loaded: restart the game client after updating GearSetImprover."] = "Каталог предметов не загружен: перезапустите клиент игры после обновления GearSetImprover.",
+    ["%s: %d items for you in WoW Forever, %d better than what you wear among the best %d."] = "%s: для вас в WoW Forever %d предметов, лучше надетого — %d из лучших %d.",
+    ["Loading %d items..."] = "Загрузка предметов: %d...",
+    ["World drop or unknown source"] = "Мировая добыча или источник неизвестен",
+    ["Level %d"] = "%d-й ур.",
+    ["from %s"] = "с %s",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("ruRU", {
+    -- modules/UI_Tab_Recs.lua
+    ["Rings"] = "Кольца",
+    ["Trinkets"] = "Аксессуары",
+    ["Ranged"] = "Дальний бой",
+    ["All sources"] = "Все источники",
+    ["World drop"] = "Мировая добыча",
+    ["Up to my level"] = "До моего уровня",
+    ["Up to 5 levels above"] = "До +5 уровней",
+    ["Any level"] = "Любой уровень",
+    ["Alchemy"] = "Алхимия",
+    ["Blacksmithing"] = "Кузнечное дело",
+    ["Enchanting"] = "Наложение чар",
+    ["Engineering"] = "Инженерное дело",
+    ["Leatherworking"] = "Кожевничество",
+    ["Mining"] = "Горное дело",
+    ["Skinning"] = "Снятие шкур",
+    ["Tailoring"] = "Портняжное дело",
+    ["Crafting"] = "Ремесло",
+})

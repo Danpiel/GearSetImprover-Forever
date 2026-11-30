@@ -723,6 +723,7 @@ local TAB_DEFINITIONS = {
     { id = "OVERVIEW", label = L["Overview"],     sub = L["Hero & KPI Analytics"], icon = "Interface\\Icons\\INV_Misc_Gem_01" },
     { id = "GEAR",     label = L["Gear Slots"],   sub = L["17-Slot Delta Engine"], icon = "Interface\\Icons\\INV_Chest_Chain_03" },
     { id = "BIB",      label = L["Best Available"], sub = L["Instant Upgrades"],    icon = "Interface\\Icons\\INV_Misc_Bag_CoreFelclothBag" },
+    { id = "RECS",     label = L["Recommendations"], sub = L["Upgrades to go for"],  icon = "Interface\\Icons\\INV_Misc_Book_11" },
     { id = "WEIGHTS",  label = L["Stat Weights"], sub = L["Scaling & Pawn Values"], icon = "Interface\\Icons\\Spell_Holy_MindVision" },
     { id = "MACROS",   label = L["Macros & Sets"],sub = L["1-Click Equip & Sync"],  icon = "Interface\\Icons\\Trade_Engineering" },
     { id = "JUNK",     label = L["Clean-up"],     sub = L["Outdated & Disenchant"], icon = "Interface\\Icons\\INV_Enchant_Disenchant" },
@@ -889,7 +890,7 @@ function GSI_UI:RefreshPanel(forceUpdate)
         frame:Hide()
     end
 
-    local validTabs = { OVERVIEW = true, GEAR = true, BIB = true, WEIGHTS = true, MACROS = true, JUNK = true, SETTINGS = true, DEBUG = true }
+    local validTabs = { OVERVIEW = true, GEAR = true, BIB = true, RECS = true, WEIGHTS = true, MACROS = true, JUNK = true, SETTINGS = true, DEBUG = true }
     if not validTabs[GSI_UI.activeTab] then
         GSI_UI.activeTab = "OVERVIEW"
     end
@@ -903,6 +904,7 @@ function GSI_UI:RefreshPanel(forceUpdate)
         if active == "OVERVIEW" then self:DrawOverview(frame)
         elseif active == "GEAR" then self:DrawGear(frame)
         elseif active == "BIB" then self:DrawBiB(frame)
+        elseif active == "RECS" then self:DrawRecommendations(frame)
         elseif active == "WEIGHTS" then self:DrawWeights(frame)
         elseif active == "MACROS" then self:DrawMacros(frame)
         elseif active == "JUNK" then
@@ -922,6 +924,7 @@ function GSI_UI:RefreshPanel(forceUpdate)
     if active == "OVERVIEW" then pcall(function() self:UpdateOverview(frame) end)
     elseif active == "GEAR" then pcall(function() self:UpdateGear(frame) end)
     elseif active == "BIB" then pcall(function() self:UpdateBiBList(frame) end)
+    elseif active == "RECS" then pcall(function() self:UpdateRecommendations(frame, true) end)
     elseif active == "WEIGHTS" then pcall(function() self:UpdateWeights(frame) end)
     elseif active == "MACROS" then pcall(function() self:UpdateMacros(frame) end)
     elseif active == "JUNK" then

@@ -1035,3 +1035,52 @@ GSI_AddTranslations("itIT", {
     ["EllesmereUI Bags"] = "EllesmereUI Bags",
     ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "Le borse, la borsa dei reagenti e la banca di EllesmereUI, a griglia e a elenco.",
 })
+
+-- Added 2026-11-30
+GSI_AddTranslations("itIT", {
+    -- modules/UI.lua
+    ["Recommendations"] = "Raccomandazioni",
+    ["Upgrades to go for"] = "Miglioramenti da puntare",
+    -- modules/UI_Tab_Recs.lua
+    ["Drop"] = "Bottino",
+    ["Quest"] = "Missione",
+    ["Vendor"] = "Mercante",
+    ["Crafted"] = "Creato",
+    ["Reputation"] = "Reputazione",
+    ["PvP"] = "PvP",
+    ["RECOMMENDATIONS"] = "RACCOMANDAZIONI",
+    ["Gear you can get in WoW Forever that beats what you wear, scored for your spec, and where it comes from."] = "L'equipaggiamento che puoi ottenere in WoW Forever e che supera quello che indossi, valutato per la tua specializzazione, e da dove proviene.",
+    ["Where it comes from"] = "Da dove proviene",
+    ["Required level"] = "Livello richiesto",
+    ["Hide raids not open yet"] = "Nascondi i raid non ancora aperti",
+    ["Its raid opens on %s."] = "Il suo raid apre il %s.",
+    ["Shift-click: link in chat, Ctrl-click: try on."] = "Maiusc+clic: collega in chat, Ctrl+clic: prova.",
+    ["The item catalog is not loaded: restart the game client after updating GearSetImprover."] = "Il catalogo degli oggetti non è caricato: riavvia il client di gioco dopo aver aggiornato GearSetImprover.",
+    ["%s: %d items for you in WoW Forever, %d better than what you wear among the best %d."] = "%s: %d oggetti per te in WoW Forever, %d migliori di quello che indossi tra i migliori %d.",
+    ["Loading %d items..."] = "Caricamento di %d oggetti...",
+    ["World drop or unknown source"] = "Bottino del mondo o fonte sconosciuta",
+    ["Level %d"] = "Livello %d",
+    ["from %s"] = "da %s",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("itIT", {
+    -- modules/UI_Tab_Recs.lua
+    ["Rings"] = "Anelli",
+    ["Trinkets"] = "Ciondoli",
+    ["Ranged"] = "A distanza",
+    ["All sources"] = "Tutte le fonti",
+    ["World drop"] = "Bottino del mondo",
+    ["Up to my level"] = "Fino al mio livello",
+    ["Up to 5 levels above"] = "Fino a 5 livelli sopra",
+    ["Any level"] = "Qualsiasi livello",
+    ["Alchemy"] = "Alchimia",
+    ["Blacksmithing"] = "Forgiatura",
+    ["Enchanting"] = "Incantamento",
+    ["Engineering"] = "Ingegneria",
+    ["Leatherworking"] = "Conciatura",
+    ["Mining"] = "Estrazione",
+    ["Skinning"] = "Scuoiatura",
+    ["Tailoring"] = "Sartoria",
+    ["Crafting"] = "Artigianato",
+})

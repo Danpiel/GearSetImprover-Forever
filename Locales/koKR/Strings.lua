@@ -1035,3 +1035,52 @@ GSI_AddTranslations("koKR", {
     ["EllesmereUI Bags"] = "EllesmereUI Bags",
     ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "EllesmereUI의 가방, 재료 가방, 은행 (격자 및 목록 보기).",
 })
+
+-- Added 2026-11-30
+GSI_AddTranslations("koKR", {
+    -- modules/UI.lua
+    ["Recommendations"] = "추천",
+    ["Upgrades to go for"] = "노릴 만한 개선",
+    -- modules/UI_Tab_Recs.lua
+    ["Drop"] = "획득",
+    ["Quest"] = "퀘스트",
+    ["Vendor"] = "상인",
+    ["Crafted"] = "제작",
+    ["Reputation"] = "평판",
+    ["PvP"] = "PvP",
+    ["RECOMMENDATIONS"] = "추천",
+    ["Gear you can get in WoW Forever that beats what you wear, scored for your spec, and where it comes from."] = "WoW Forever에서 얻을 수 있는, 지금 착용 중인 장비보다 나은 장비를 내 전문화 기준으로 점수화하여 입수처와 함께 보여줍니다.",
+    ["Where it comes from"] = "입수처",
+    ["Required level"] = "요구 레벨",
+    ["Hide raids not open yet"] = "아직 열리지 않은 공격대 숨기기",
+    ["Its raid opens on %s."] = "해당 공격대는 %s에 열립니다.",
+    ["Shift-click: link in chat, Ctrl-click: try on."] = "Shift-클릭: 대화창에 링크, Ctrl-클릭: 입어보기.",
+    ["The item catalog is not loaded: restart the game client after updating GearSetImprover."] = "아이템 목록이 불러와지지 않았습니다. GearSetImprover를 업데이트한 후 게임 클라이언트를 다시 시작하세요.",
+    ["%s: %d items for you in WoW Forever, %d better than what you wear among the best %d."] = "%s: WoW Forever에서 나에게 맞는 아이템 %d개, 착용 중인 장비보다 나은 아이템 %d개 (상위 %d개 기준).",
+    ["Loading %d items..."] = "아이템 %d개 불러오는 중...",
+    ["World drop or unknown source"] = "월드 드랍 또는 알 수 없는 출처",
+    ["Level %d"] = "레벨 %d",
+    ["from %s"] = "%s에서",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("koKR", {
+    -- modules/UI_Tab_Recs.lua
+    ["Rings"] = "반지",
+    ["Trinkets"] = "장신구",
+    ["Ranged"] = "원거리",
+    ["All sources"] = "모든 출처",
+    ["World drop"] = "월드 드랍",
+    ["Up to my level"] = "내 레벨까지",
+    ["Up to 5 levels above"] = "5레벨 높은 것까지",
+    ["Any level"] = "모든 레벨",
+    ["Alchemy"] = "연금술",
+    ["Blacksmithing"] = "대장기술",
+    ["Enchanting"] = "마법부여",
+    ["Engineering"] = "기계공학",
+    ["Leatherworking"] = "가죽세공",
+    ["Mining"] = "채광",
+    ["Skinning"] = "무두질",
+    ["Tailoring"] = "재봉술",
+    ["Crafting"] = "제작",
+})

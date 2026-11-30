@@ -1035,3 +1035,52 @@ GSI_AddTranslations("zhTW", {
     ["EllesmereUI Bags"] = "EllesmereUI Bags",
     ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "EllesmereUI 的背包、材料包與銀行，網格與清單檢視。",
 })
+
+-- Added 2026-11-30
+GSI_AddTranslations("zhTW", {
+    -- modules/UI.lua
+    ["Recommendations"] = "推薦",
+    ["Upgrades to go for"] = "值得追求的升級",
+    -- modules/UI_Tab_Recs.lua
+    ["Drop"] = "掉落",
+    ["Quest"] = "任務",
+    ["Vendor"] = "商人",
+    ["Crafted"] = "製造",
+    ["Reputation"] = "聲望",
+    ["PvP"] = "PvP",
+    ["RECOMMENDATIONS"] = "推薦",
+    ["Gear you can get in WoW Forever that beats what you wear, scored for your spec, and where it comes from."] = "你可以在 WoW Forever 中取得、且優於你目前所穿戴的裝備，依你的專精評分，並標明來源。",
+    ["Where it comes from"] = "來源",
+    ["Required level"] = "需求等級",
+    ["Hide raids not open yet"] = "隱藏尚未開放的團隊副本",
+    ["Its raid opens on %s."] = "其團隊副本將於 %s 開放。",
+    ["Shift-click: link in chat, Ctrl-click: try on."] = "Shift+點擊：連結到聊天，Ctrl+點擊：試穿。",
+    ["The item catalog is not loaded: restart the game client after updating GearSetImprover."] = "物品目錄尚未載入：更新 GearSetImprover 後請重新啟動遊戲用戶端。",
+    ["%s: %d items for you in WoW Forever, %d better than what you wear among the best %d."] = "%s：在 WoW Forever 中有 %d 件適合你的物品，其中 %d 件優於你目前所穿戴的（統計最好的 %d 件）。",
+    ["Loading %d items..."] = "正在載入 %d 件物品...",
+    ["World drop or unknown source"] = "世界掉落或來源不明",
+    ["Level %d"] = "%d 級",
+    ["from %s"] = "來自 %s",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("zhTW", {
+    -- modules/UI_Tab_Recs.lua
+    ["Rings"] = "戒指",
+    ["Trinkets"] = "飾品",
+    ["Ranged"] = "遠程",
+    ["All sources"] = "所有來源",
+    ["World drop"] = "世界掉落",
+    ["Up to my level"] = "不超過我的等級",
+    ["Up to 5 levels above"] = "最多高出 5 級",
+    ["Any level"] = "任意等級",
+    ["Alchemy"] = "鍊金術",
+    ["Blacksmithing"] = "鍛造",
+    ["Enchanting"] = "附魔",
+    ["Engineering"] = "工程學",
+    ["Leatherworking"] = "製皮",
+    ["Mining"] = "採礦",
+    ["Skinning"] = "剝皮",
+    ["Tailoring"] = "裁縫",
+    ["Crafting"] = "製造",
+})

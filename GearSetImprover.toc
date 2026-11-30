@@ -67,6 +67,7 @@ modules\EquipManager.lua
 modules\UI_Tab_Overview.lua
 modules\UI_Tab_Gear.lua
 modules\UI_Tab_BiB.lua
+modules\UI_Tab_Recs.lua
 modules\UI_Tab_Weights.lua
 modules\UI_Tab_Settings.lua
 modules\MacroPresets.lua

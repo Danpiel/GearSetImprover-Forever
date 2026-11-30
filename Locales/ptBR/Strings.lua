@@ -1035,3 +1035,52 @@ GSI_AddTranslations("ptBR", {
     ["EllesmereUI Bags"] = "EllesmereUI Bags",
     ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "As bolsas, a bolsa de reagentes e o banco do EllesmereUI, em grade e em lista.",
 })
+
+-- Added 2026-11-30
+GSI_AddTranslations("ptBR", {
+    -- modules/UI.lua
+    ["Recommendations"] = "Recomendações",
+    ["Upgrades to go for"] = "Melhorias a buscar",
+    -- modules/UI_Tab_Recs.lua
+    ["Drop"] = "Saque",
+    ["Quest"] = "Missão",
+    ["Vendor"] = "Vendedor",
+    ["Crafted"] = "Fabricado",
+    ["Reputation"] = "Reputação",
+    ["PvP"] = "JxJ",
+    ["RECOMMENDATIONS"] = "RECOMENDAÇÕES",
+    ["Gear you can get in WoW Forever that beats what you wear, scored for your spec, and where it comes from."] = "Equipamento que você pode obter no WoW Forever e que supera o que você usa, pontuado para a sua especialização, e de onde ele vem.",
+    ["Where it comes from"] = "De onde vem",
+    ["Required level"] = "Nível necessário",
+    ["Hide raids not open yet"] = "Ocultar raides ainda não abertas",
+    ["Its raid opens on %s."] = "A raide dele abre em %s.",
+    ["Shift-click: link in chat, Ctrl-click: try on."] = "Shift+clique: linkar no chat, Ctrl+clique: experimentar.",
+    ["The item catalog is not loaded: restart the game client after updating GearSetImprover."] = "O catálogo de itens não foi carregado: reinicie o cliente do jogo após atualizar o GearSetImprover.",
+    ["%s: %d items for you in WoW Forever, %d better than what you wear among the best %d."] = "%s: %d itens para você no WoW Forever, %d melhores do que o que você usa entre os %d melhores.",
+    ["Loading %d items..."] = "Carregando %d itens...",
+    ["World drop or unknown source"] = "Saque do mundo ou fonte desconhecida",
+    ["Level %d"] = "Nível %d",
+    ["from %s"] = "de %s",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("ptBR", {
+    -- modules/UI_Tab_Recs.lua
+    ["Rings"] = "Anéis",
+    ["Trinkets"] = "Berloques",
+    ["Ranged"] = "À distância",
+    ["All sources"] = "Todas as fontes",
+    ["World drop"] = "Saque do mundo",
+    ["Up to my level"] = "Até o meu nível",
+    ["Up to 5 levels above"] = "Até 5 níveis acima",
+    ["Any level"] = "Qualquer nível",
+    ["Alchemy"] = "Alquimia",
+    ["Blacksmithing"] = "Ferraria",
+    ["Enchanting"] = "Encantamento",
+    ["Engineering"] = "Engenharia",
+    ["Leatherworking"] = "Couraria",
+    ["Mining"] = "Mineração",
+    ["Skinning"] = "Esfolamento",
+    ["Tailoring"] = "Alfaiataria",
+    ["Crafting"] = "Criação",
+})

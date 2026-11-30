@@ -1035,3 +1035,52 @@ GSI_AddTranslations("frFR", {
     ["EllesmereUI Bags"] = "EllesmereUI Bags",
     ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "Les sacs, le sac de composants et la banque d'EllesmereUI, en grille et en liste.",
 })
+
+-- Added 2026-11-30
+GSI_AddTranslations("frFR", {
+    -- modules/UI.lua
+    ["Recommendations"] = "Recommandations",
+    ["Upgrades to go for"] = "Améliorations à viser",
+    -- modules/UI_Tab_Recs.lua
+    ["Drop"] = "Butin",
+    ["Quest"] = "Quête",
+    ["Vendor"] = "Marchand",
+    ["Crafted"] = "Fabriqué",
+    ["Reputation"] = "Réputation",
+    ["PvP"] = "JcJ",
+    ["RECOMMENDATIONS"] = "RECOMMANDATIONS",
+    ["Gear you can get in WoW Forever that beats what you wear, scored for your spec, and where it comes from."] = "L'équipement que vous pouvez obtenir dans WoW Forever et qui surpasse ce que vous portez, évalué pour votre spécialisation, avec son origine.",
+    ["Where it comes from"] = "Provenance",
+    ["Required level"] = "Niveau requis",
+    ["Hide raids not open yet"] = "Masquer les raids pas encore ouverts",
+    ["Its raid opens on %s."] = "Son raid ouvre le %s.",
+    ["Shift-click: link in chat, Ctrl-click: try on."] = "Maj+clic : lier dans le chat, Ctrl+clic : essayer.",
+    ["The item catalog is not loaded: restart the game client after updating GearSetImprover."] = "Le catalogue d'objets n'est pas chargé : redémarrez le client du jeu après la mise à jour de GearSetImprover.",
+    ["%s: %d items for you in WoW Forever, %d better than what you wear among the best %d."] = "%s : %d objets pour vous dans WoW Forever, %d meilleurs que ce que vous portez parmi les %d meilleurs.",
+    ["Loading %d items..."] = "Chargement de %d objets...",
+    ["World drop or unknown source"] = "Butin du monde ou source inconnue",
+    ["Level %d"] = "Niveau %d",
+    ["from %s"] = "de %s",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("frFR", {
+    -- modules/UI_Tab_Recs.lua
+    ["Rings"] = "Anneaux",
+    ["Trinkets"] = "Bijoux",
+    ["Ranged"] = "À distance",
+    ["All sources"] = "Toutes les sources",
+    ["World drop"] = "Butin du monde",
+    ["Up to my level"] = "Jusqu'à mon niveau",
+    ["Up to 5 levels above"] = "Jusqu'à 5 niveaux au-dessus",
+    ["Any level"] = "Tous les niveaux",
+    ["Alchemy"] = "Alchimie",
+    ["Blacksmithing"] = "Forge",
+    ["Enchanting"] = "Enchantement",
+    ["Engineering"] = "Ingénierie",
+    ["Leatherworking"] = "Travail du cuir",
+    ["Mining"] = "Minage",
+    ["Skinning"] = "Dépeçage",
+    ["Tailoring"] = "Couture",
+    ["Crafting"] = "Artisanat",
+})

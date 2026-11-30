@@ -1035,3 +1035,52 @@ GSI_AddTranslations("zhCN", {
     ["EllesmereUI Bags"] = "EllesmereUI Bags",
     ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "EllesmereUI 的背包、材料包和银行，网格与列表视图。",
 })
+
+-- Added 2026-11-30
+GSI_AddTranslations("zhCN", {
+    -- modules/UI.lua
+    ["Recommendations"] = "推荐",
+    ["Upgrades to go for"] = "值得追求的升级",
+    -- modules/UI_Tab_Recs.lua
+    ["Drop"] = "掉落",
+    ["Quest"] = "任务",
+    ["Vendor"] = "商人",
+    ["Crafted"] = "制造",
+    ["Reputation"] = "声望",
+    ["PvP"] = "PvP",
+    ["RECOMMENDATIONS"] = "推荐",
+    ["Gear you can get in WoW Forever that beats what you wear, scored for your spec, and where it comes from."] = "你可以在 WoW Forever 中获得、且优于你当前所穿戴的装备，按你的专精评分，并标明来源。",
+    ["Where it comes from"] = "来源",
+    ["Required level"] = "需求等级",
+    ["Hide raids not open yet"] = "隐藏尚未开放的团队副本",
+    ["Its raid opens on %s."] = "其团队副本将于 %s 开放。",
+    ["Shift-click: link in chat, Ctrl-click: try on."] = "Shift+点击：链接到聊天，Ctrl+点击：试穿。",
+    ["The item catalog is not loaded: restart the game client after updating GearSetImprover."] = "物品目录未加载：更新 GearSetImprover 后请重启游戏客户端。",
+    ["%s: %d items for you in WoW Forever, %d better than what you wear among the best %d."] = "%s：在 WoW Forever 中有 %d 件适合你的物品，其中 %d 件优于你当前所穿戴的（统计最好的 %d 件）。",
+    ["Loading %d items..."] = "正在加载 %d 件物品...",
+    ["World drop or unknown source"] = "世界掉落或来源未知",
+    ["Level %d"] = "%d 级",
+    ["from %s"] = "来自 %s",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("zhCN", {
+    -- modules/UI_Tab_Recs.lua
+    ["Rings"] = "戒指",
+    ["Trinkets"] = "饰品",
+    ["Ranged"] = "远程",
+    ["All sources"] = "所有来源",
+    ["World drop"] = "世界掉落",
+    ["Up to my level"] = "不超过我的等级",
+    ["Up to 5 levels above"] = "最多高出 5 级",
+    ["Any level"] = "任意等级",
+    ["Alchemy"] = "炼金术",
+    ["Blacksmithing"] = "锻造",
+    ["Enchanting"] = "附魔",
+    ["Engineering"] = "工程学",
+    ["Leatherworking"] = "制皮",
+    ["Mining"] = "采矿",
+    ["Skinning"] = "剥皮",
+    ["Tailoring"] = "裁缝",
+    ["Crafting"] = "制造",
+})

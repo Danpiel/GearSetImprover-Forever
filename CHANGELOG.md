@@ -1,6 +1,8 @@
 # GearSetImprover Forever (unreleased)
 
-### Ratings on Item Icons, Every Language, Trinkets Scored
+### Recommendations, Ratings on Item Icons, Every Language, Trinkets Scored
+
+* **Recommendations tab:** per slot, the gear you can get in WoW Forever that beats what you wear, scored by GSI for your spec (gain and %), with where it comes from: boss and dungeon, quest, vendor, crafting, reputation standing, PvP. Filters for the source and the required level (yours, up to 5 above, any). Only what Forever has: the classic raids it has not opened (Molten Core, Blackwing Lair, Zul'Gurub, Ahn'Qiraj, Naxxramas) are left out; loot of the raids opening on 9 December 2026 is marked with the date and can be hidden. Hover for the item and all its sources; Shift-click links it, Ctrl-click tries it on. The catalog (LibForeverItemData `Data/Catalog.lua`) comes from wowsims/forever.
 
 * **Rating on item icons (`ItemOverlay.lua`):** an arrow, a number or both over gear that is better (optionally also worse) than what you wear, in the bags, the bank, at merchants, in the loot window, in **EllesmereUI Bags** (grid and list view, via its overlay API) and in Baganator.
   - Every element has its settings on a new page **Rating display** (Options > AddOns > GearSetImprover, the EllesmereUI panel, `/gsi rating`): tooltip score lines on/off; icon marks on/off; arrow, number or both; difference, percent or the item's own score; minimum difference; worse gear too; green/red or custom-coloured arrows; colours; arrow and number size; position on the icon and shift; which windows. Two sample icons show the look.

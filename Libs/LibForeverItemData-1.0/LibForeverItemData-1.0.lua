@@ -28,6 +28,9 @@
 --                                               Feral Combat skill as WeaponSkill
 --                                               with WeaponSkillType = "FERAL"
 --   lib:GetText(textTable [, locale])        -> the text in the locale
+--   lib.Catalog                              -> the gear that can be had in WoW
+--                                               Forever: slot, level, stats and
+--                                               sources (layout in Data\Catalog.lua)
 --   lib.DATA_DATE, lib.LOCALES
 --
 -- An entry's texts are { enUS = ..., deDE = ..., ruRU = ..., frFR = ... }.

@@ -2,4 +2,5 @@
     <Script file="LibForeverItemData-1.0.lua"/>
     <Script file="Data\Sets.lua"/>
     <Script file="Data\Items.lua"/>
+    <Script file="Data\Catalog.lua"/>
 </Ui>

@@ -1035,3 +1035,52 @@ GSI_AddTranslations("deDE", {
     ["EllesmereUI Bags"] = "EllesmereUI Bags",
     ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "Die Taschen, die Reagenzientasche und die Bank von EllesmereUI, als Raster und als Liste.",
 })
+
+-- Added 2026-11-30
+GSI_AddTranslations("deDE", {
+    -- modules/UI.lua
+    ["Recommendations"] = "Empfehlungen",
+    ["Upgrades to go for"] = "Lohnende Verbesserungen",
+    -- modules/UI_Tab_Recs.lua
+    ["Drop"] = "Beute",
+    ["Quest"] = "Quest",
+    ["Vendor"] = "Händler",
+    ["Crafted"] = "Hergestellt",
+    ["Reputation"] = "Ruf",
+    ["PvP"] = "PvP",
+    ["RECOMMENDATIONS"] = "EMPFEHLUNGEN",
+    ["Gear you can get in WoW Forever that beats what you wear, scored for your spec, and where it comes from."] = "Ausrüstung, die du in WoW Forever bekommen kannst und die besser ist als deine angelegte, bewertet für deine Spezialisierung, samt Herkunft.",
+    ["Where it comes from"] = "Woher sie stammt",
+    ["Required level"] = "Benötigte Stufe",
+    ["Hide raids not open yet"] = "Noch nicht geöffnete Schlachtzüge ausblenden",
+    ["Its raid opens on %s."] = "Sein Schlachtzug öffnet am %s.",
+    ["Shift-click: link in chat, Ctrl-click: try on."] = "Umschalt+Klick: im Chat verlinken, Strg+Klick: anprobieren.",
+    ["The item catalog is not loaded: restart the game client after updating GearSetImprover."] = "Der Gegenstandskatalog ist nicht geladen: Starte den Spielclient nach dem Aktualisieren von GearSetImprover neu.",
+    ["%s: %d items for you in WoW Forever, %d better than what you wear among the best %d."] = "%s: %d Gegenstände für dich in WoW Forever, %d besser als dein angelegter unter den besten %d.",
+    ["Loading %d items..."] = "Lade %d Gegenstände...",
+    ["World drop or unknown source"] = "Weltbeute oder unbekannte Quelle",
+    ["Level %d"] = "Stufe %d",
+    ["from %s"] = "von %s",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("deDE", {
+    -- modules/UI_Tab_Recs.lua
+    ["Rings"] = "Ringe",
+    ["Trinkets"] = "Schmuck",
+    ["Ranged"] = "Fernkampf",
+    ["All sources"] = "Alle Quellen",
+    ["World drop"] = "Weltbeute",
+    ["Up to my level"] = "Bis zu meiner Stufe",
+    ["Up to 5 levels above"] = "Bis zu 5 Stufen darüber",
+    ["Any level"] = "Jede Stufe",
+    ["Alchemy"] = "Alchemie",
+    ["Blacksmithing"] = "Schmiedekunst",
+    ["Enchanting"] = "Verzauberkunst",
+    ["Engineering"] = "Ingenieurskunst",
+    ["Leatherworking"] = "Lederverarbeitung",
+    ["Mining"] = "Bergbau",
+    ["Skinning"] = "Kürschnerei",
+    ["Tailoring"] = "Schneiderei",
+    ["Crafting"] = "Handwerk",
+})
