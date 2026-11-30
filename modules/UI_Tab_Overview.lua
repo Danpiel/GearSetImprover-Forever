@@ -328,8 +328,7 @@ function GSI_UI:UpdateOverview(parent)
         local equipSlots = (GSI_OptimizationEngine and GSI_OptimizationEngine.EQUIP_SLOTS)
             or (GSI_ClassicData and GSI_ClassicData.EQUIP_SLOTS) or {}
         for _, sID in ipairs(equipSlots) do
-            if sID ~= (INVSLOT_TRINKET1 or 13) and sID ~= (INVSLOT_TRINKET2 or 14)
-                and not (sID == INVSLOT_OFFHAND and (isTwoHanded or isFeralDruid)) then
+            if not (sID == INVSLOT_OFFHAND and (isTwoHanded or isFeralDruid)) then
                 local itemObj = setup[sID]
                 local link = itemObj and itemObj.link
                 if link then

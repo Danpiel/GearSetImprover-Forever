@@ -194,10 +194,7 @@ function GSI_UI:UpdateGear(parent)
                 local displayLink = (GSI_UI.ResolveItemDisplayText and GSI_UI:ResolveItemDisplayText(link, slotID)) or link
                 row.itemText:SetText(displayLink)
 
-                if def.isTrinket then
-                    row.scoreText:SetText("-")
-                    row.pill:SetPillStyle(L["EQUIPPED"], "NEUTRAL")
-                else
+                do
                     local okCalc, calcScore = pcall(function()
                         return GSI_ItemScore:Calculate(link, nil, nil, nil, slotID)
                     end)

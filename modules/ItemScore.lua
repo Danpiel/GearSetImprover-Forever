@@ -520,12 +520,6 @@ function GSI_ItemScore:Calculate(itemLink, overrideSpecIndex, overrideWeights, o
         return 0
     end
 
-    -- 1. Trinkets are excluded from item scoring
-    if equipLoc == "INVTYPE_TRINKET" then
-        if not overrideWeights then ScoreCache[cacheKey] = 0 end
-        return 0
-    end
-
     local weights = overrideWeights or GSI_StatWeights:GetWeightsReadOnly(specIndex, overrideMode)
     local role = GSI_StatWeights:GetRole(specIndex, overrideMode)
     local score = 0
@@ -976,6 +970,13 @@ function GSI_ItemScore:Calculate(itemLink, overrideSpecIndex, overrideWeights, o
         end
     end
 
+    -- 5b. Trinket Use and proc effects, averaged over time (LibForeverTrinketData).
+    -- The tooltip scan above already holds the Equip stats; items with a
+    -- hand-tuned override keep that instead.
+    if equipLoc == "INVTYPE_TRINKET" then
+        score = score + self:GetTrinketEffectScore(itemLink, weights, role)
+    end
+
     -- 6. Active Resistance Priorities
     local reqResists = GearSetImproverDB and GearSetImproverDB.requiredResists
     if reqResists then
@@ -1004,3 +1005,36 @@ end
 
 -- Backward compatibility alias
 GSI_ItemScore.CalculateItemScore = GSI_ItemScore.Calculate
+
+-- Score of a trinket's Use and proc effects: their stats averaged over time
+-- (uptime from LibForeverTrinketData) times the weights, linear (no caps:
+-- a temporary effect does not move the permanent cap totals).
+local LFTD = LibStub and LibStub("LibForeverTrinketData-1.0", true)
+
+function GSI_ItemScore:GetTrinketEffectStats(itemLink)
+    if not LFTD or type(itemLink) ~= "string" then return nil end
+    local itemID = tonumber(itemLink:match("item:(%d+)"))
+    if not itemID then return nil end
+    if GSI_Overrides and GSI_Overrides.Database and GSI_Overrides.Database[itemID] then
+        return nil
+    end
+    return LFTD:GetTrinketEffectStats(itemID)
+end
+
+function GSI_ItemScore:GetTrinketEffectScore(itemLink, weights, role)
+    local st = self:GetTrinketEffectStats(itemLink)
+    if not st or not weights then return 0 end
+    local score = 0
+    for stat, val in pairs(st) do
+        local w = weights[stat] or 0
+        if stat == "SpellPower" and role == "healer" then
+            -- "damage and healing" effects count for a healer's healing,
+            -- unless the effect names its healing separately
+            w = (st.HealingPower or 0) > 0 and 0 or math.max(w, weights.HealingPower or 0)
+        elseif stat == "HealingPower" and role ~= "healer" then
+            w = 0
+        end
+        score = score + val * w
+    end
+    return score
+end

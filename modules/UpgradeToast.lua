@@ -2229,7 +2229,7 @@ function GSI_UpgradeToast:ScanBagsForUpgrades()
         for slot = 1, GetNumBagSlots(bag) do
             local link = GetBagItemLink(bag, slot)
             local equipLoc = link and instantFn and select(4, instantFn(link))
-            if equipLoc and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP" and equipLoc ~= "INVTYPE_TRINKET"
+            if equipLoc and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP"
                 and GSI_ClassicData and GSI_ClassicData.EquipLocToSlot and GSI_ClassicData.EquipLocToSlot[equipLoc] then
                 local guid = GetBagSlotGUID(bag, slot)
                 if not IsDismissedForWeights(key, link, guid) then
@@ -2322,7 +2322,7 @@ function GSI_UpgradeToast:TestToast()
             local link = GetBagItemLink(bag, slot)
             if link then
                 local name, _, quality, _, reqLevel, _, _, _, equipLoc, texture = GetItemInfo(link)
-                if equipLoc and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP" and equipLoc ~= "INVTYPE_TRINKET"
+                if equipLoc and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP"
                     and GSI_ClassicData and GSI_ClassicData.EquipLocToSlot and GSI_ClassicData.EquipLocToSlot[equipLoc] then
                     local usable = true
                     if GSI_OptimizationEngine and GSI_OptimizationEngine.IsItemUsableForPlayer then
@@ -2538,8 +2538,8 @@ function GSI_UpgradeToast:EvaluateNewItem(itemLink, bag, slot, itemGUID, fromBag
         return
     end
 
-    -- Non-equippable items and trinkets are ignored
-    if equipLoc == "INVTYPE_NON_EQUIP" or equipLoc == "INVTYPE_TRINKET" then
+    -- Non-equippable items are ignored
+    if equipLoc == "INVTYPE_NON_EQUIP" then
         return
     end
 

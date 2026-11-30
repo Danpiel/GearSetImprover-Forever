@@ -411,15 +411,6 @@ local function AppendScoreToTooltip(tooltip, itemLink)
             return
         end
 
-        -- Trinkets are excluded from scoring
-        if equipLoc == "INVTYPE_TRINKET" then
-            if GSI_TooltipCache and GSI_TooltipCache.Set then
-                local emptyLines = GSI_TooltipCache:AcquireLinesContainer()
-                GSI_TooltipCache:Set(cacheKey, emptyLines)
-            end
-            return
-        end
-
         local activeTankMode = db.tankMode or (GSI_Config and GSI_Config.TankMode) or "Survival"
         local activeWeightMode = db.weightMode or (GSI_Config and GSI_Config.WeightMode) or "ST"
         local classData = GSI_ClassicData.Classes and GSI_ClassicData.Classes[playerClass]

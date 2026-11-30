@@ -31,7 +31,7 @@ local INVSLOT_RANGED    = _G.INVSLOT_RANGED or 18
 GSI_OptimizationEngine.EQUIP_SLOTS = {
     INVSLOT_HEAD, INVSLOT_NECK, INVSLOT_SHOULDER, INVSLOT_BACK, INVSLOT_CHEST,
     INVSLOT_WRIST, INVSLOT_HAND, INVSLOT_WAIST, INVSLOT_LEGS, INVSLOT_FEET,
-    INVSLOT_FINGER1, INVSLOT_FINGER2,
+    INVSLOT_FINGER1, INVSLOT_FINGER2, INVSLOT_TRINKET1, INVSLOT_TRINKET2,
     INVSLOT_MAINHAND, INVSLOT_OFFHAND, INVSLOT_RANGED
 }
 
@@ -944,7 +944,7 @@ local function GetItemSetupEntry(link, specIndex, effectiveMode, slotID, class, 
         return zeroEntry -- Item data not yet loaded; do not cache
     end
 
-    if not equipLoc or type(equipLoc) ~= "string" or equipLoc == "" or equipLoc == "INVTYPE_NON_EQUIP" or equipLoc == "INVTYPE_TRINKET" then
+    if not equipLoc or type(equipLoc) ~= "string" or equipLoc == "" or equipLoc == "INVTYPE_NON_EQUIP" then
         ItemBaseCache[cacheKey] = zeroEntry
         return zeroEntry
     end
@@ -1218,9 +1218,13 @@ local function GetBaselineCapStats(specIndex, effectiveMode, class, role)
         equippedSetupAvoid = equippedSetupAvoid + (eqSetBonus.AvoidanceReduction or 0)
     end
 
+    -- Trinkets outside the optimizable slots count as fixed (none now: the
+    -- trinket slots are in EQUIP_SLOTS, so their stats are in equippedSetup*)
+    local optimizable = {}
+    for _, s in ipairs(GSI_OptimizationEngine.EQUIP_SLOTS) do optimizable[s] = true end
     local trinketHit, trinketDef, trinketAvoid = 0, 0, 0
     for _, tSlot in ipairs(TRINKET_SLOTS) do
-        local tLink = GetInventoryItemLink and GetInventoryItemLink("player", tSlot)
+        local tLink = not optimizable[tSlot] and GetInventoryItemLink and GetInventoryItemLink("player", tSlot)
         if tLink and GSI_ItemScore and GSI_ItemScore.GetParsedStats then
             local st = GSI_ItemScore:GetParsedStats(tLink)
             if st then
@@ -1690,8 +1694,8 @@ function GSI_OptimizationEngine:ScanBags(overrideSpecIndex, overrideMode)
                 local equipLoc = GetItemEquipLoc(link)
                 local classID, subClassID = GetItemClassSubClass(link)
 
-                -- Skip non-equippable, trinkets (feature disabled), and fishing poles (subClassID 20)
-                if equipLoc and equipLoc ~= "INVTYPE_NON_EQUIP" and equipLoc ~= "INVTYPE_TRINKET"
+                -- Skip non-equippable items and fishing poles (subClassID 20)
+                if equipLoc and equipLoc ~= "INVTYPE_NON_EQUIP"
                     and not (classID == 2 and subClassID == 20) then
                     if self:IsItemUsableForPlayer(link, bag, slot) then
                         equippableFound = equippableFound + 1

@@ -14,7 +14,7 @@ local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemI
 local IsEquippableItemFn = (C_Item and C_Item.IsEquippableItem) or _G.IsEquippableItem
 
 local DEFAULT_EQUIP_SLOTS = {
-    1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 16, 17, 18
+    1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18
 }
 
 GSI_CompareEngine = {}
@@ -269,7 +269,7 @@ function GSI_CompareEngine:Compare(itemLink, currentSetupObjs, baseFullScore, ov
     local isLevelTooHigh = (minLevel > playerLevel)
 
     local equipLoc = GetItemEquipLoc(itemLink)
-    if not equipLoc or equipLoc == "INVTYPE_NON_EQUIP" or equipLoc == "INVTYPE_TRINKET" then
+    if not equipLoc or equipLoc == "INVTYPE_NON_EQUIP" then
         return nil, nil, nil, nil, nil
     end
 

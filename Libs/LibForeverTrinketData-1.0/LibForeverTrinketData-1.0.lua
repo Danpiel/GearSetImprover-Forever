@@ -17,6 +17,7 @@
 --   lib:GetTrinketStats(itemID [, opts]) -> { stat = value }: Equip stats plus
 --                                           Use and proc effects as their
 --                                           average over time (lib:Uptime)
+--   lib:GetTrinketEffectStats(itemID [, opts]) -> only the Use and proc part
 --   lib:Uptime(effect [, opts])          -> share of time an effect is up, 0..1
 --   lib:GetText(textTable [, locale])    -> the text in the locale
 --   lib.DEFAULTS                          -> assumptions for averaging; opts
@@ -110,19 +111,26 @@ function lib:Uptime(effect, opts)
     return 1
 end
 
-function lib:GetTrinketStats(itemID, opts)
+-- Use and proc effects only, averaged over time (for callers that read the
+-- item's own stats from its tooltip)
+function lib:GetTrinketEffectStats(itemID, opts)
     local out = {}
     local t = self:GetTrinket(itemID)
     if not t then return out end
-    AddStats(out, t.stats)
     for _, e in ipairs(t.effects or {}) do
-        if e.stats then
-            if e.kind == "equip" then
-                AddStats(out, e.stats)
-            else
-                AddStats(out, e.stats, self:Uptime(e, opts))
-            end
+        if e.stats and e.kind ~= "equip" then
+            AddStats(out, e.stats, self:Uptime(e, opts))
         end
     end
     return out
+end
+
+function lib:GetTrinketStats(itemID, opts)
+    local t = self:GetTrinket(itemID)
+    if not t then return {} end
+    local out = AddStats({}, t.stats)
+    for _, e in ipairs(t.effects or {}) do
+        if e.stats and e.kind == "equip" then AddStats(out, e.stats) end
+    end
+    return AddStats(out, self:GetTrinketEffectStats(itemID, opts))
 end
