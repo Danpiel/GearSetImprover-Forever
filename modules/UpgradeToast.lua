@@ -946,6 +946,38 @@ function GSI_UpgradeToast:MarkItemDismissed(itemLink, idNum, itemGUID)
     end
 end
 
+-- The weights now on, "DRUID-4:AOE" (spec and mode)
+local function CurrentWeightsKey()
+    local SW = GSI_StatWeights
+    if SW and SW.ResolveScopedKey then
+        local ok, key = pcall(SW.ResolveScopedKey, SW)
+        if ok and type(key) == "string" then return key end
+    end
+    return "?"
+end
+
+-- A toast the player closed is also remembered for the weights it was shown
+-- with: the bag check after a weights change (ScanBagsForUpgrades) skips it
+-- under those weights only. Items equipped once, or closed, stay out of the
+-- toasts for new loot (toastDismissedItems) as before.
+local function MarkDismissedForWeights(toast)
+    if not (toast and toast.weightsKey) or toast.isTestToast then return end
+    local db = GearSetImproverDB
+    if not db then return end
+    db.toastDismissedForWeights = db.toastDismissedForWeights or {}
+    local t = db.toastDismissedForWeights[toast.weightsKey] or {}
+    db.toastDismissedForWeights[toast.weightsKey] = t
+    if toast.itemGUID then t[toast.itemGUID] = true end
+    if toast.itemLink then t[toast.itemLink] = true end
+end
+
+local function IsDismissedForWeights(key, itemLink, itemGUID)
+    local all = GearSetImproverDB and GearSetImproverDB.toastDismissedForWeights
+    local t = all and all[key]
+    if not t then return false end
+    return (itemGUID ~= nil and t[itemGUID] == true) or (itemLink ~= nil and t[itemLink] == true)
+end
+
 local function IsItemMarkedDismissed(itemLink, idNum, itemGUID)
     local db = GearSetImproverDB
     if not db or not db.toastDismissedItems then return false end
@@ -1433,6 +1465,7 @@ local function CreateToastFrame()
         end
         if currentToast then
             GSI_UpgradeToast:MarkItemDismissed(currentToast.itemLink, currentToast.idNum, currentToast.itemGUID)
+            MarkDismissedForWeights(currentToast)
         end
         GSI_UpgradeToast:Dismiss()
     end)
@@ -1597,6 +1630,7 @@ local function CreateToastFrame()
                     return
                 end
                 GSI_UpgradeToast:MarkItemDismissed(currentToast.itemLink, currentToast.idNum, currentToast.itemGUID)
+                MarkDismissedForWeights(currentToast)
                 GSI_UpgradeToast:Dismiss()
             end
             return
@@ -2056,8 +2090,13 @@ function GSI_UpgradeToast:ShowToast(upgradeData)
         upgradeData.itemGUID = GetBagSlotGUID(upgradeData.bag, upgradeData.slot)
     end
 
+    upgradeData.weightsKey = upgradeData.weightsKey or CurrentWeightsKey()
     if not upgradeData.isTestToast then
-        if IsItemMarkedDismissed(upgradeData.itemLink, idNum, upgradeData.itemGUID) then
+        if upgradeData.fromBagCheck then
+            if IsDismissedForWeights(upgradeData.weightsKey, upgradeData.itemLink, upgradeData.itemGUID) then
+                return
+            end
+        elseif IsItemMarkedDismissed(upgradeData.itemLink, idNum, upgradeData.itemGUID) then
             return
         end
         if IsToastItemEquipped(upgradeData) then
@@ -2126,7 +2165,7 @@ function GSI_UpgradeToast:ReevaluatePending()
         if t.itemLink then recentNotified[t.itemLink] = nil end
         local bag, slot = FindItemInBags(t.itemGUID, t.itemLink, t.idNum)
         if bag ~= nil and slot ~= nil then
-            self:EvaluateNewItem(t.itemLink, bag, slot, t.itemGUID)
+            self:EvaluateNewItem(t.itemLink, bag, slot, t.itemGUID, t.fromBagCheck)
         end
     end
 end
@@ -2167,9 +2206,54 @@ function GSI_UpgradeToast:HoldAfterSpecChange(seconds)
         end
         holdActive = false
         GSI_UpgradeToast:ReevaluatePending()
+        GSI_UpgradeToast:ScanBagsForUpgrades()
         GSI_UpgradeToast:ProcessQueue()
     end
     C_Timer.After((holdUntil - now) + 0.05, Release)
+end
+
+-- After a spec, weights or Equipment Set change (the end of
+-- HoldAfterSpecChange): the bags are checked against the gear worn now with
+-- the weights now on, and the best upgrade for each slot gets a toast,
+-- however long it has been in the bags (also items worn before the swap).
+function GSI_UpgradeToast:ScanBagsForUpgrades()
+    local db = GearSetImproverDB
+    if db and (db.enableUpgradeToast == false or db.toastAlertsEnabled == false) then return 0 end
+    if IsInCombat() then return 0 end
+    if not (GSI_CompareEngine and GSI_CompareEngine.Compare) then return 0 end
+    local instantFn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local key = CurrentWeightsKey()
+    local threshold = (db and db.toastMinDelta) or (db and db.toastThreshold) or 1.0
+    local best = {}
+    for bag = 0, GetMaxBagIndex() do
+        for slot = 1, GetNumBagSlots(bag) do
+            local link = GetBagItemLink(bag, slot)
+            local equipLoc = link and instantFn and select(4, instantFn(link))
+            if equipLoc and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP" and equipLoc ~= "INVTYPE_TRINKET"
+                and GSI_ClassicData and GSI_ClassicData.EquipLocToSlot and GSI_ClassicData.EquipLocToSlot[equipLoc] then
+                local guid = GetBagSlotGUID(bag, slot)
+                if not IsDismissedForWeights(key, link, guid) then
+                    local ok, _, _, newScore, delta, isUpgrade, slotID = pcall(GSI_CompareEngine.Compare, GSI_CompareEngine, link)
+                    if ok and newScore and isUpgrade and delta and delta >= threshold and slotID then
+                        local cur = best[slotID]
+                        if not cur or delta > cur.delta then
+                            best[slotID] = { link = link, bag = bag, slot = slot, guid = guid, delta = delta }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local count = 0
+    for _, b in pairs(best) do
+        if b.guid then recentNotified[b.guid] = nil end
+        recentNotified[b.link] = nil
+        if self:EvaluateNewItem(b.link, b.bag, b.slot, b.guid, true) then count = count + 1 end
+    end
+    if count > 1 then
+        print(string.format(L["|cffffcc00[GearSetImprover]|r %d upgrades in your bags for these weights: they come one by one."], count))
+    end
+    return count
 end
 
 -- ------------------------------------------------------------
@@ -2412,7 +2496,10 @@ function GSI_UpgradeToast:ScanForNewUpgrades()
     RefreshOverlaySecureAttributes()
 end
 
-function GSI_UpgradeToast:EvaluateNewItem(itemLink, bag, slot, itemGUID)
+-- fromBagCheck: an item already in the bags, checked after a weights change
+-- (ScanBagsForUpgrades); only toasts closed under the weights now on keep
+-- it out. Returns true when a toast was asked for.
+function GSI_UpgradeToast:EvaluateNewItem(itemLink, bag, slot, itemGUID, fromBagCheck)
     if not itemLink then return end
     local db = GearSetImproverDB
     if db and (db.enableUpgradeToast == false or db.toastAlertsEnabled == false) then return end
@@ -2433,7 +2520,9 @@ function GSI_UpgradeToast:EvaluateNewItem(itemLink, bag, slot, itemGUID)
     end
 
     -- Ignore items previously dismissed/equipped via Toast or already equipped
-    if IsItemMarkedDismissed(itemLink, idNum, itemGUID) then
+    if fromBagCheck then
+        if IsDismissedForWeights(CurrentWeightsKey(), itemLink, itemGUID) then return end
+    elseif IsItemMarkedDismissed(itemLink, idNum, itemGUID) then
         return
     end
     if IsToastItemEquipped({ itemLink = itemLink, idNum = idNum, itemGUID = itemGUID }) then
@@ -2542,6 +2631,7 @@ function GSI_UpgradeToast:EvaluateNewItem(itemLink, bag, slot, itemGUID)
     end
 
     self:ShowToast({
+        fromBagCheck = fromBagCheck and true or nil,
         itemName = name or L["Upgraded Item"],
         itemLink = itemLink,
         idNum = idNum,
@@ -2558,6 +2648,7 @@ function GSI_UpgradeToast:EvaluateNewItem(itemLink, bag, slot, itemGUID)
         isLevelTooHigh = isLevelTooHigh,
         minLevel = minLevel,
     })
+    return true
 end
 
 function GSI_UpgradeToast:OnBagUpdate()
@@ -2626,6 +2717,10 @@ function GSI_UpgradeToast:Initialize()
             end
             ScheduleEquipFollowupChecks(true)
         elseif event == "EQUIPMENT_SWAP_FINISHED" or (event == "UNIT_INVENTORY_CHANGED" and (not arg1 or arg1 == "player")) then
+            -- Another set is on: 3 s, then its upgrades from the bags
+            if event == "EQUIPMENT_SWAP_FINISHED" and arg1 then
+                GSI_UpgradeToast:HoldAfterSpecChange(3)
+            end
             UpdateEquippedSnapshot()
             if currentToast or #toastQueue > 0 then
                 GSI_UpgradeToast:CheckIfCurrentEquipped()

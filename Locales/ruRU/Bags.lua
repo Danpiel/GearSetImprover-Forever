@@ -146,3 +146,8 @@ GSI_AddTranslations("ruRU", {
     ["Ranged / Relic"] = "Дальний бой",
     ["One-Hand"] = "Одноручное",
 })
+
+-- Bag check after a weights change
+GSI_AddTranslations("ruRU", {
+    ["|cffffcc00[GearSetImprover]|r %d upgrades in your bags for these weights: they come one by one."] = "|cffffcc00[GearSetImprover]|r Улучшений в сумках для этих весов: %d, уведомления придут по очереди.",
+})
