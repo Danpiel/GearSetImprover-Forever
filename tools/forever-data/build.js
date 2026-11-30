@@ -130,6 +130,9 @@ function WsStats(ws) {
   return Object.keys(out).length ? out : null;
 }
 
+// amounts per firing (parse.js Values)
+const VALUE_KEYS = ['damage', 'heal', 'absorb', 'mana', 'extraAttacks'];
+
 function BuildTrinkets() {
   const wsFile = path.join(__dirname, 'wowsims-trinkets.json');
   const ws = fs.existsSync(wsFile) ? JSON.parse(fs.readFileSync(wsFile, 'utf8')) : [];
@@ -165,6 +168,7 @@ function BuildTrinkets() {
       if (e.kind === 'use') wsE = wsUse[iu++] || null;
       else if (e.kind === 'proc') wsE = wsProc[ip++] || null;
       const o = { kind: e.kind, trigger: e.trigger, duration: e.duration, cooldown: e.cooldown, chance: e.chance, ppm: e.ppm, icd: e.icd };
+      for (const k of VALUE_KEYS) if (e[k] != null) o[k] = e[k];
       // Equip stat lines are in the item's stats (wowsims): text only here
       let stats = e.kind === 'equip' ? null : e.stats;
       if (wsE) {
@@ -181,13 +185,14 @@ function BuildTrinkets() {
       }
       if (e.kind !== 'equip') {
         effects++;
-        if (stats) withStats++;
+        const hasValue = VALUE_KEYS.some(k => o[k] != null);
+        if (stats || hasValue) withStats++;
         else { const k = lines[i].replace(/\d+(\.\d+)?/g, 'N'); unparsed[k] = (unparsed[k] || 0) + 1; }
       }
       let s = `{ kind = ${q(o.kind)}`;
       if (o.trigger) s += `, trigger = ${q(o.trigger)}`;
       if (stats) s += `, stats = ${LuaStats(stats)}`;
-      for (const k of ['duration', 'cooldown', 'chance', 'ppm', 'icd']) if (o[k] != null) s += `, ${k} = ${o[k]}`;
+      for (const k of ['duration', 'cooldown', 'chance', 'ppm', 'icd', ...VALUE_KEYS]) if (o[k] != null) s += `, ${k} = ${o[k]}`;
       s += `, text = ${LuaText(t)} }`;
       parts.push(s);
     });

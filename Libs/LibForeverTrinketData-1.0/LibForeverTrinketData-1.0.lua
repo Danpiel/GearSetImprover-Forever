@@ -18,7 +18,11 @@
 --                                           Use and proc effects as their
 --                                           average over time (lib:Uptime)
 --   lib:GetTrinketEffectStats(itemID [, opts]) -> only the Use and proc part
+--   lib:GetTrinketEffectRates(itemID [, opts]) -> { damage, heal, absorb, mana,
+--                                           extraAttacks }: what Use and procs
+--                                           deal or restore, per second
 --   lib:Uptime(effect [, opts])          -> share of time an effect is up, 0..1
+--   lib:Rate(effect [, opts])            -> firings per second
 --   lib:GetText(textTable [, locale])    -> the text in the locale
 --   lib.DEFAULTS                          -> assumptions for averaging; opts
 --                                           overrides them per call
@@ -27,7 +31,9 @@
 -- Entry: { name = { enUS, deDE, ruRU }, quality, ilvl, reqLevel,
 --   stats = { the item's own stats, Equip stat lines included },
 --   effects = { { kind = "equip"|"use"|"proc", trigger = "hit"|"cast"|"struck",
---   stats = {...}, duration, cooldown, chance (%), ppm, icd, text = {...} } } }
+--   stats = {...}, duration, cooldown, chance (%), ppm, icd,
+--   damage, heal, absorb, mana, extraAttacks (amount per firing),
+--   text = {...} } } }
 -- Equip effects carry no stats (they are in the item's stats), only text.
 -- Mechanics and stats from wowsims/forever (MIT), texts from Wowhead.
 -- ============================================================
@@ -81,34 +87,82 @@ lib.DEFAULTS = {
     struckPerMinute = 30,
     -- an effect without a duration (instant) counts this many seconds
     instantSeconds = 1,
+    -- procs with neither a chance nor a PPM in their data
+    defaultPpm = 1,
 }
 
-function lib:Uptime(effect, opts)
-    opts = opts or {}
-    local d = self.DEFAULTS
-    local duration = effect.duration or opts.instantSeconds or d.instantSeconds
+local function Opt(opts, key)
+    local v = opts and opts[key]
+    if v == nil then v = lib.DEFAULTS[key] end
+    return v
+end
+
+-- Seconds between two firings of a Use or proc effect, or nil
+local function Interval(effect, opts)
     if effect.kind == "use" then
         local cd = effect.cooldown
-        if not cd or cd <= 0 then return 0 end
-        return math.min(1, duration / cd) * (opts.useEfficiency or d.useEfficiency)
+        if not cd or cd <= 0 then return nil end
+        return cd / Opt(opts, "useEfficiency")
     end
     if effect.kind == "proc" then
         local perMin
         if effect.ppm then
             perMin = effect.ppm
+        elseif effect.chance then
+            local rate = (effect.trigger == "cast" and Opt(opts, "castsPerMinute"))
+                or (effect.trigger == "struck" and Opt(opts, "struckPerMinute"))
+                or Opt(opts, "hitsPerMinute")
+            perMin = rate * effect.chance / 100
         else
-            local rate = (effect.trigger == "cast" and (opts.castsPerMinute or d.castsPerMinute))
-                or (effect.trigger == "struck" and (opts.struckPerMinute or d.struckPerMinute))
-                or (opts.hitsPerMinute or d.hitsPerMinute)
-            perMin = rate * (effect.chance or 0) / 100
+            perMin = Opt(opts, "defaultPpm")
         end
-        if perMin <= 0 then return 0 end
+        if not perMin or perMin <= 0 then return nil end
         -- at most one proc per internal cooldown
         local interval = 60 / perMin
         if effect.icd and effect.icd > interval then interval = effect.icd end
-        return math.min(1, duration / (interval + duration))
+        return interval
     end
-    return 1
+    return nil
+end
+
+-- Firings per second of a Use or proc effect
+function lib:Rate(effect, opts)
+    local interval = Interval(effect, opts)
+    return interval and 1 / interval or 0
+end
+
+function lib:Uptime(effect, opts)
+    if effect.kind ~= "use" and effect.kind ~= "proc" then return 1 end
+    local interval = Interval(effect, opts)
+    if not interval then return 0 end
+    local duration = effect.duration or Opt(opts, "instantSeconds")
+    if effect.kind == "use" then
+        return math.min(1, duration / interval)
+    end
+    return math.min(1, duration / (interval + duration))
+end
+
+-- Amounts per firing on effects (damage, heal, absorb, mana, extraAttacks)
+lib.VALUE_KEYS = { "damage", "heal", "absorb", "mana", "extraAttacks" }
+
+-- Use and proc amounts as rates: { damage = per second, heal = ..., absorb,
+-- mana, extraAttacks = per second }
+function lib:GetTrinketEffectRates(itemID, opts)
+    local out = {}
+    local t = self:GetTrinket(itemID)
+    if not t then return out end
+    for _, e in ipairs(t.effects or {}) do
+        if e.kind ~= "equip" then
+            local rate
+            for _, k in ipairs(self.VALUE_KEYS) do
+                if e[k] then
+                    rate = rate or self:Rate(e, opts)
+                    out[k] = (out[k] or 0) + e[k] * rate
+                end
+            end
+        end
+    end
+    return out
 end
 
 -- Use and proc effects only, averaged over time (for callers that read the

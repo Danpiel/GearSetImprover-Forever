@@ -94,13 +94,27 @@ function Effect(line) {
   const e = { text: t };
   m = body.match(/\((\d+(?:\.\d+)?) (Sec|Secs|Min|Mins|Hour|Hours|Hr|Hrs) Cooldown\)\s*$/i);
   if (m) { e.cooldown = Seconds(m[1], m[2]); body = body.slice(0, m.index).trim(); }
+  else {
+    m = body.match(/\((\d+) Min, (\d+) Sec Cooldown\)\s*$/i);
+    if (m) { e.cooldown = +m[1] * 60 + +m[2]; body = body.slice(0, m.index).trim(); }
+  }
+  // Forever's own proc note: "(Proc chance: 15%, 3s cooldown)"
+  let note = null;
+  m = body.match(/\(Proc chance: (\d+(?:\.\d+)?)%(?:, (\d+(?:\.\d+)?)s cooldown)?\)\s*$/i);
+  if (m) { note = { chance: +m[1], icd: m[2] != null ? +m[2] : null }; body = body.slice(0, m.index).trim(); }
   if (head === 'use') e.kind = 'use';
   else if (head === 'chance on hit') { e.kind = 'proc'; e.trigger = 'hit'; }
   else {
     // "Equip: Chance on hit to ...", "Your spells have a chance to ...", "When struck ..."
-    if (/chance on (?:melee )?hit|chance on (?:melee or ranged )?attack|your (?:melee and ranged )?attacks have a chance|chance when hitting/i.test(body)) { e.kind = 'proc'; e.trigger = 'hit'; }
+    if (/chance on (?:melee )?hit|chance on (?:melee or ranged )?attack|your (?:melee and ranged )?attacks have a chance|chance when hitting|dealing damage has a chance|when you deal damage|chance on melee hit|chance to strike your (?:melee )?target|attacks have a chance|casts and attacks .{0,40}have a chance/i.test(body)) { e.kind = 'proc'; e.trigger = 'hit'; }
+    // every hit: "Spells and attacks deal 2 Shadow damage"
+    else if (/^(?:your )?spells and attacks deal \d+/i.test(body)) { e.kind = 'proc'; e.trigger = 'hit'; e.chance = 100; }
     else if (/(?:spells?|spellcasts?|casting) (?:have|has|gives?) a (?:\d+% )?chance|chance on spell ?cast|when you cast|chance to .* when you cast/i.test(body)) { e.kind = 'proc'; e.trigger = 'cast'; }
-    else if (/when struck|when hit|struck in (?:melee )?combat/i.test(body)) { e.kind = 'proc'; e.trigger = 'struck'; }
+    else if (/when struck|when hit|struck in (?:melee )?combat/i.test(body)) {
+      e.kind = 'proc'; e.trigger = 'struck';
+      // thorns ("When struck in combat inflicts 13 Fire damage") fire every time
+      if (!/chance/i.test(body)) e.chance = 100;
+    }
     else e.kind = 'equip';
   }
   m = body.match(/(\d+(?:\.\d+)?)% chance/i);
@@ -111,9 +125,50 @@ function Effect(line) {
   if (m) e.duration = Seconds(m[1], m[2]);
   m = body.match(/(?:can only occur|cannot occur more than) once every (\d+(?:\.\d+)?) (sec|min)/i);
   if (m) e.icd = Seconds(m[1], m[2]);
+  if (note) { e.chance = note.chance; if (note.icd != null) e.icd = note.icd; }
   const s = Stats(body);
   if (s) e.stats = s;
+  Object.assign(e, Values(body));
   return e;
+}
+
+const AVG = (a, b) => (b != null ? (+a + +b) / 2 : +a);
+const SCHOOL = '(?:(?:fire|frost|nature|shadow|arcane|holy|physical) )?';
+
+// Amounts an effect deals or restores each time it fires:
+// { damage, heal, absorb, mana, extraAttacks } (averages of "N to M")
+function Values(body) {
+  const v = {};
+  let m;
+  // over time: "N Fire damage every T sec for D sec"
+  m = body.match(new RegExp('(\\d+)(?: to (\\d+))? ' + SCHOOL + 'damage every (\\d+(?:\\.\\d+)?) sec(?:onds?)? for (\\d+) sec', 'i'));
+  if (m) v.damage = AVG(m[1], m[2]) * Math.max(1, Math.floor(+m[4] / +m[3]));
+  if (!v.damage) {
+    m = body.match(new RegExp('(?:deals?|dealing|inflicts?|inflicting|causing|causes|strikes? .{0,40}?for|blasts? .{0,40}?for) (\\d+)(?: to (\\d+))? ' + SCHOOL + 'damage', 'i'));
+    if (m) v.damage = AVG(m[1], m[2]);
+  }
+  // "to you or your current target": half of it lands on the player
+  if (v.damage && /to you or your/i.test(body)) v.damage /= 2;
+  if (/\bheal|restores? \d+(?: to \d+)? health/i.test(body)) {
+    let heal = 0;
+    const re = /(?:heal\w*(?: \w+){0,3} for|ally for|restores?) (\d+)(?: to (\d+))?(?![\d%]| (?:sec|min|yd|mana))/gi;
+    while ((m = re.exec(body))) heal += AVG(m[1], m[2]);
+    m = body.match(/(\d+) health every (\d+(?:\.\d+)?) sec for (\d+) sec/i);
+    if (m) heal = Math.max(heal, +m[1] * Math.floor(+m[3] / +m[2]));
+    if (heal > 0) v.heal = heal;
+  }
+  m = body.match(new RegExp('absorb(?:s|ing)? (\\d+)(?: to (\\d+))? ' + SCHOOL + 'damage', 'i'));
+  if (m) v.absorb = AVG(m[1], m[2]);
+  m = body.match(/restores? (\d+)(?: to (\d+))? mana every (\d+(?:\.\d+)?) sec for (\d+) sec/i);
+  if (m) v.mana = AVG(m[1], m[2]) * Math.floor(+m[4] / +m[3]);
+  else {
+    m = body.match(/(?:restores?|gain|regain) (\d+)(?: to (\d+))? mana(?! per 5| every 5)/i);
+    if (m) v.mana = AVG(m[1], m[2]);
+  }
+  m = body.match(/gain (\d+) extra attacks?/i);
+  if (m) v.extraAttacks = +m[1];
+  for (const k of Object.keys(v)) v[k] = Math.round(v[k] * 10) / 10;
+  return v;
 }
 
 // A set bonus text: stats only when the whole text is a stat bonus

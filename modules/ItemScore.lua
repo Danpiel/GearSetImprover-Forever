@@ -1021,10 +1021,69 @@ function GSI_ItemScore:GetTrinketEffectStats(itemLink)
     return LFTD:GetTrinketEffectStats(itemID)
 end
 
-function GSI_ItemScore:GetTrinketEffectScore(itemLink, weights, role)
-    local st = self:GetTrinketEffectStats(itemLink)
-    if not st or not weights then return 0 end
+-- What a trinket's damage, healing and mana are worth in stats:
+--   1 damage per second   = 14 attack power (weapon DPS rule)
+--                         = 3.5 spell power (a 3.5 s cast at full coefficient)
+--   1 healing per second  = 3.5 healing power for a healer; for everyone
+--                           else survival: the healing over a fight as health
+--                           (10 health = 1 stamina), at half value
+--   1 mana per second     = 5 MP5
+--   1 extra attack/minute = 1/30 of the swings (30 per minute) as haste %
+GSI_ItemScore.TRINKET_VALUE = {
+    apPerDps = 14,
+    spPerDps = 3.5,
+    healPerHps = 3.5,
+    fightSeconds = 180,
+    healthPerStamina = 10,
+    selfHealFactor = 0.5,
+    swingsPerMinute = 30,
+}
+
+function GSI_ItemScore:GetTrinketEffectRates(itemLink)
+    if not LFTD or type(itemLink) ~= "string" then return nil end
+    local itemID = tonumber(itemLink:match("item:(%d+)"))
+    if not itemID then return nil end
+    if GSI_Overrides and GSI_Overrides.Database and GSI_Overrides.Database[itemID] then
+        return nil
+    end
+    return LFTD:GetTrinketEffectRates(itemID)
+end
+
+local function TrinketRatesScore(r, weights, role)
+    local V = GSI_ItemScore.TRINKET_VALUE
     local score = 0
+    local isHealer = (role == "healer")
+    if (r.damage or 0) > 0 and not isHealer then
+        local ap = math.max(weights.AttackPower or 0, weights.RangedAttackPower or 0)
+        score = score + r.damage * math.max(V.apPerDps * ap, V.spPerDps * (weights.SpellPower or 0))
+    end
+    local restore = (r.heal or 0) + (r.absorb or 0)
+    if restore > 0 then
+        if isHealer then
+            local hw = math.max(weights.HealingPower or 0, weights.SpellPower or 0)
+            score = score + (r.heal or 0) * V.healPerHps * hw
+            score = score + (r.absorb or 0) * V.fightSeconds / V.healthPerStamina * V.selfHealFactor * (weights.Stamina or 0)
+        else
+            score = score + restore * V.fightSeconds / V.healthPerStamina * V.selfHealFactor * (weights.Stamina or 0)
+        end
+    end
+    if (r.mana or 0) > 0 then
+        score = score + r.mana * 5 * (weights.MP5 or 0)
+    end
+    if (r.extraAttacks or 0) > 0 and not isHealer then
+        local hastePct = r.extraAttacks * 60 / V.swingsPerMinute * 100
+        score = score + hastePct * (weights.Haste or 0)
+    end
+    return score
+end
+
+function GSI_ItemScore:GetTrinketEffectScore(itemLink, weights, role)
+    if not weights then return 0 end
+    local score = 0
+    local r = self:GetTrinketEffectRates(itemLink)
+    if r then score = score + TrinketRatesScore(r, weights, role) end
+    local st = self:GetTrinketEffectStats(itemLink)
+    if not st then return score end
     for stat, val in pairs(st) do
         local w = weights[stat] or 0
         if stat == "SpellPower" and role == "healer" then
