@@ -326,6 +326,8 @@ local function AppendScoreToTooltip(tooltip, itemLink)
 
         local db = GearSetImproverDB
         if not db or db.enabled == false then return end
+        -- The score lines can be switched off on their own (Rating display settings)
+        if db.tooltipScores == false then return end
 
         -- Duplicate guard: prevent appending duplicate score lines on repeated tooltip updates
         local numLines = (tooltip.NumLines and tooltip:NumLines()) or 0

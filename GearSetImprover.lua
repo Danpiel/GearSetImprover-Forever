@@ -199,6 +199,7 @@ eventFrame:SetScript("OnEvent", function(self, event, arg1)
             { "UI",                function() GSI_UI:Initialize() end },
             { "MinimapButton",     function() if GSI_MinimapButton then GSI_MinimapButton:Initialize() end end },
             { "UpgradeToast",      function() if GSI_UpgradeToast then GSI_UpgradeToast:Initialize() end end },
+            { "ItemOverlay",       function() if GSI_ItemOverlay then GSI_ItemOverlay:Initialize() end end },
         }
 
         for _, m in ipairs(modules) do

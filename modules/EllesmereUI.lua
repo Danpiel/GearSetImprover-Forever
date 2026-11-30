@@ -18,6 +18,7 @@ local PLUGIN_ID = "GearSetImprover"
 local PAGE_GENERAL = L["General"]
 local PAGE_TOASTS = L["Upgrade Toasts"]
 local PAGE_CLEANUP = L["Clean-up"]
+local PAGE_RATING = L["Rating display"]
 local PAGE_OPTIONS = L["Options"]
 local registered = false
 
@@ -159,6 +160,12 @@ local function BuildGeneral(pageName, parent, yOffset)
         _, h = W:Toggle(parent, L["Debug: stat weights in tooltips"], y,
             function() return Flag("debug", false) end,
             function(v) DB().debug = v and true or false; RefreshTooltips() end); y = y - h
+
+    elseif pageName == PAGE_RATING then
+        -- Tooltip lines and the marks on item icons (ItemOverlay.lua)
+        if GSI_ItemOverlay and GSI_ItemOverlay.BuildEllesmerePage then
+            y = GSI_ItemOverlay:BuildEllesmerePage(W, parent, y)
+        end
 
     elseif pageName == PAGE_TOASTS then
         _, h = W:SectionHeader(parent, L["UPGRADE TOASTS"], y); y = y - h
@@ -436,7 +443,7 @@ local function Register()
                 key = "General",
                 title = L["General"],
                 description = L["Gear scores in tooltips, upgrade toasts and the Clean-up list."],
-                pages = { PAGE_GENERAL, PAGE_TOASTS, PAGE_CLEANUP },
+                pages = { PAGE_GENERAL, PAGE_RATING, PAGE_TOASTS, PAGE_CLEANUP },
                 buildPage = BuildGeneral,
             },
             {

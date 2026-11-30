@@ -1,0 +1,72 @@
+-- GearSetImprover: ruRU texts added after the first translation (the other
+-- ruRU files hold the rest). Keep every %s / %d / %.1f, |cff...|r colour,
+-- |T...|t texture and \n exactly as in the English text.
+
+-- Added 2026-11-30
+GSI_AddTranslations("ruRU", {
+    -- modules/EllesmereUI.lua
+    ["Rating display"] = "Отображение рейтинга",
+    -- modules/ItemOverlay.lua
+    ["Green"] = "Зелёный",
+    ["Gold"] = "Золотой",
+    ["Blue"] = "Синий",
+    ["Cyan"] = "Бирюзовый",
+    ["Purple"] = "Фиолетовый",
+    ["White"] = "Белый",
+    ["Orange"] = "Оранжевый",
+    ["Red"] = "Красный",
+    ["Top left"] = "Слева вверху",
+    ["Top"] = "Вверху",
+    ["Top right"] = "Справа вверху",
+    ["Left"] = "Слева",
+    ["Center"] = "По центру",
+    ["Right"] = "Справа",
+    ["Bottom left"] = "Слева внизу",
+    ["Bottom"] = "Внизу",
+    ["Bottom right"] = "Справа внизу",
+    ["RATING IN TOOLTIPS"] = "РЕЙТИНГ В ПОДСКАЗКАХ",
+    ["Show GSI scores in item tooltips"] = "Оценки GSI в подсказках предметов",
+    ["The score lines of your specs under each item's tooltip, as before."] = "Строки с оценками ваших специализаций под подсказкой каждого предмета, как раньше.",
+    ["RATING ON ITEM ICONS"] = "РЕЙТИНГ НА ИКОНКАХ",
+    ["Show the rating on item icons"] = "Рейтинг на иконках предметов",
+    ["Over the icon of gear that is better than what you wear: an arrow, a number or both."] = "Поверх иконки предмета, который лучше надетого: стрелка, число или и то и другое.",
+    ["Show as"] = "Вид",
+    ["Arrow"] = "Стрелка",
+    ["Number"] = "Число",
+    ["Arrow and number"] = "Стрелка и число",
+    ["Number shows"] = "Число показывает",
+    ["Difference to what you wear"] = "Разницу с надетым",
+    ["Difference in percent"] = "Разницу в процентах",
+    ["The item's own score"] = "Оценку самого предмета",
+    ["Only from a difference of (GSI Score)"] = "Только при разнице от (оценка GSI)",
+    ["Smaller differences show nothing."] = "При меньшей разнице ничего не показывается.",
+    ["Mark worse gear too"] = "Отмечать и худшие предметы",
+    ["A downward arrow or a negative number on gear worse than what you wear."] = "Стрелка вниз или отрицательное число на предметах хуже надетого.",
+    ["LOOK"] = "ВИД",
+    ["Green and red"] = "Зелёная и красная",
+    ["In the colours below"] = "Цветами ниже",
+    ["Colour of better gear"] = "Цвет лучших предметов",
+    ["Colour of worse gear"] = "Цвет худших предметов",
+    ["Arrow size"] = "Размер стрелки",
+    ["Number size"] = "Размер числа",
+    ["Position on the icon"] = "Место на иконке",
+    ["Shift right"] = "Сдвиг вправо",
+    ["Shift up"] = "Сдвиг вверх",
+    ["WHERE"] = "ГДЕ",
+    ["Bags"] = "Сумки",
+    ["Bank"] = "Банк",
+    ["Merchant"] = "Торговец",
+    ["Loot window"] = "Окно добычи",
+    ["Baganator"] = "Baganator",
+    ["Baganator places the mark itself (its corner settings); size and colours come from here."] = "Место отметки выбирает сам Baganator (в его настройках углов), размер и цвета берутся отсюда.",
+    ["How GSI shows whether an item is better than what you wear: numbers in tooltips, arrows or numbers on item icons. The sample icons show the current look."] = "Как GSI показывает, лучше ли предмет надетого: числами в подсказках, стрелками или числами на иконках. Образцы иконок показывают текущий вид.",
+    ["Left click: next, right click: back."] = "Левый щелчок — следующий вариант, правый — предыдущий.",
+    ["Reset to defaults"] = "Сбросить настройки",
+})
+
+-- Added 2026-11-30
+GSI_AddTranslations("ruRU", {
+    -- modules/ItemOverlay.lua
+    ["EllesmereUI Bags"] = "EllesmereUI Bags",
+    ["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] = "Сумки, сумка реагентов и банк EllesmereUI, в виде сетки и списка.",
+})

@@ -29,6 +29,7 @@ Locales\ruRU\Settings.lua
 Locales\ruRU\Window.lua
 Locales\ruRU\Bags.lua
 Locales\ruRU\Scores.lua
+Locales\ruRU\Strings.lua
 Locales\deDE\Strings.lua
 Locales\frFR\Strings.lua
 Locales\esES\Strings.lua
@@ -78,5 +79,6 @@ modules\SideTab.lua
 modules\MerchantOverlay.lua
 modules\MinimapButton.lua
 modules\UpgradeToast.lua
+modules\ItemOverlay.lua
 modules\EllesmereUI.lua
 GearSetImprover.lua

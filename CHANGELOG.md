@@ -1,3 +1,16 @@
+# GearSetImprover Forever (unreleased)
+
+### Ratings on Item Icons, Every Language, Trinkets Scored
+
+* **Rating on item icons (`ItemOverlay.lua`):** an arrow, a number or both over gear that is better (optionally also worse) than what you wear, in the bags, the bank, at merchants, in the loot window, in **EllesmereUI Bags** (grid and list view, via its overlay API) and in Baganator.
+  - Every element has its settings on a new page **Rating display** (Options > AddOns > GearSetImprover, the EllesmereUI panel, `/gsi rating`): tooltip score lines on/off; icon marks on/off; arrow, number or both; difference, percent or the item's own score; minimum difference; worse gear too; green/red or custom-coloured arrows; colours; arrow and number size; position on the icon and shift; which windows. Two sample icons show the look.
+* **Every language of the WoW Forever client:** German, French, Spanish (and Mexican Spanish), Brazilian Portuguese, Italian, Korean, Simplified and Traditional Chinese next to English and Russian.
+  - Item stats no longer depend on the client language: stats the game's API leaves out (spell power, hit, crit, MP5, resistances, ...) come by item ID from LibForeverItemData (wowsims data) where the tooltip text cannot be read.
+* **Trinkets are scored:** their Equip stats plus Use and proc effects (stats, damage, healing, absorbs, mana, extra attacks), from the new LibForeverTrinketData library; where wowsims has simmed a trinket for your spec, its simmed DPS is used.
+* **Feral Combat skill** ("Increased Feral Combat +1", Shaper's Terrace gear) counts as weapon skill for Feral Cat and Bear.
+
+---
+
 # GearSetImprover Forever v1.5.1
 
 ### Russian Translation, Spec Cards, Sets & Weights in Sync, EllesmereUI

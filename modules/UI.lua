@@ -1049,6 +1049,11 @@ function GSI_UI:HandleSlashCommand(msg)
         return
     end
 
+    if cmd == "rating" or cmd == "overlay" or cmd == "arrows" then
+        if GSI_ItemOverlay and GSI_ItemOverlay.OpenOptions then GSI_ItemOverlay:OpenOptions() end
+        return
+    end
+
     if cmd == "log" or cmd == "debug" or cmd == "export" then
         if GSI_Logger and GSI_Logger.ShowExportWindow then
             GSI_Logger:ShowExportWindow()
