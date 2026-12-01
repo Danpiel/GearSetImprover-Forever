@@ -279,6 +279,7 @@ mainFrame.modeBtn:SetText(L["Mode"])
 LayoutSingleLineButtonText(mainFrame.modeBtn, mainFrame.modeBtn, "LEFT", 8, mainFrame.modeBtn.arrow, "LEFT", -3)
 
 -- Click backdrop to close open dropdowns
+local specMenu, modeMenu -- set below; the backdrop closes both
 local closeMenuFrame = CreateFrame("Button", "GSI_DropdownBackdrop", UIParent)
 closeMenuFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 closeMenuFrame:SetFrameLevel(450)
@@ -293,7 +294,7 @@ end)
 closeMenuFrame:Hide()
 
 -- Spec Dropdown Menu Frame
-local specMenu = CreateFrame("Frame", "GSI_SpecDropdownMenu", UIParent, BACKDROP_TEMPLATE)
+specMenu = CreateFrame("Frame", "GSI_SpecDropdownMenu", UIParent, BACKDROP_TEMPLATE)
 specMenu:SetSize(180, 116)
 specMenu:SetFrameStrata("FULLSCREEN_DIALOG")
 specMenu:SetFrameLevel(500)
@@ -420,7 +421,7 @@ function GSI_UI:UpdateSpecButton()
 end
 
 -- Mode Dropdown Menu Frame
-local modeMenu = CreateFrame("Frame", "GSI_ModeDropdownMenu", UIParent, BACKDROP_TEMPLATE)
+modeMenu = CreateFrame("Frame", "GSI_ModeDropdownMenu", UIParent, BACKDROP_TEMPLATE)
 modeMenu:SetSize(148, 64)
 modeMenu:SetFrameStrata("FULLSCREEN_DIALOG")
 modeMenu:SetFrameLevel(500)
@@ -1122,6 +1123,11 @@ function GSI_UI:HandleSlashCommand(msg)
         return
     end
 
+    if cmd == "dumpapi" then
+        self:DumpGlobalNames(tokens[1])
+        return
+    end
+
     if cmd == "spec" then
         local targetSpec = ParseSpecAndModeTokens(tokens)
         if targetSpec then
@@ -1182,6 +1188,40 @@ end
 -- GearSetImproverDB._dump, which reaches SavedVariables on /reload or logout.
 -- "/gsi dump clear" removes it again.
 -- ----------------------------------------------------------------------------
+-- Developer tool: "/gsi dumpapi" saves the name of every global of this client
+-- (and the functions of its C_ namespaces) to GearSetImproverDB._apiDump, one
+-- per line; tools/luacheck-globals.js builds .luacheckrc's read_globals from it.
+-- "/gsi dumpapi clear" removes it again.
+function GSI_UI:DumpGlobalNames(arg)
+    if not GearSetImproverDB then return end
+    if arg == "clear" then
+        GearSetImproverDB._apiDump = nil
+        print("|cffffcc00[GearSetImprover]|r API dump removed.")
+        return
+    end
+    local names = {}
+    for k, v in pairs(_G) do
+        if type(k) == "string" and k:match("^[%a_][%w_]*$") and not k:match("^GSI_") then
+            names[#names + 1] = k
+            if k:match("^C_") and type(v) == "table" then
+                for fk, fv in pairs(v) do
+                    if type(fk) == "string" and type(fv) == "function" then
+                        names[#names + 1] = k .. "." .. fk
+                    end
+                end
+            end
+        end
+    end
+    table.sort(names)
+    local build, buildNum = "?", "?"
+    if GetBuildInfo then build, buildNum = GetBuildInfo() end
+    GearSetImproverDB._apiDump = {
+        build = tostring(build) .. "." .. tostring(buildNum),
+        names = table.concat(names, "\n"),
+    }
+    print(string.format("|cffffcc00[GearSetImprover]|r %d global names saved; /reload writes them to SavedVariables.", #names))
+end
+
 function GSI_UI:DebugDump(arg)
     if not GearSetImproverDB then return end
     if arg == "clear" then

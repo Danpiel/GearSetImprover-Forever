@@ -119,7 +119,6 @@ GSI_AddTranslations("deDE", {
     ["Retribution"] = "Vergeltung",
     ["Beast Mastery"] = "Tierherrschaft",
     ["Marksmanship"] = "Treffsicherheit",
-    ["Survival"] = "Überleben",
     ["Assassination"] = "Meucheln",
     ["Combat"] = "Kampf",
     ["Subtlety"] = "Täuschung",

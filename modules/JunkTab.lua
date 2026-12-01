@@ -1593,6 +1593,7 @@ function GSI_UI:ShowDisenchantWarningModal(item, eval)
             return lbl, val
         end
 
+        local _
         _, f._deValText = MakePriceRow(-10, L["Expected Disenchant Value:"])
         _, f._vendorValText = MakePriceRow(-32, L["Vendor Sell Price:"])
         _, f._ahValText = MakePriceRow(-54, L["Auction House Price:"])
