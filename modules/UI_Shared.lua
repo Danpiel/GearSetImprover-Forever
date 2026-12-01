@@ -804,16 +804,20 @@ function GSI_UI:SkinButton(btn, isRedOrLabel, isPrimaryOrVariant)
         end
     end
 
+    btn._gsiApplyVisual = ApplyVisual
     ApplyVisual("NORMAL")
-    btn:HookScript("OnEnter", function() ApplyVisual("HOVER") end)
-    btn:HookScript("OnLeave", function() ApplyVisual("NORMAL") end)
-    btn:HookScript("OnMouseDown", function() ApplyVisual("PUSHED") end)
-    btn:HookScript("OnMouseUp", function() ApplyVisual("HOVER") end)
-    if btn.HookScript then
-        pcall(function()
-            btn:HookScript("OnEnable", function() ApplyVisual("NORMAL") end)
-            btn:HookScript("OnDisable", function() ApplyVisual("NORMAL") end)
-        end)
+    if not btn._gsiSkinHooksInstalled then
+        btn._gsiSkinHooksInstalled = true
+        btn:HookScript("OnEnter", function(s) if s._gsiApplyVisual then s._gsiApplyVisual("HOVER") end end)
+        btn:HookScript("OnLeave", function(s) if s._gsiApplyVisual then s._gsiApplyVisual("NORMAL") end end)
+        btn:HookScript("OnMouseDown", function(s) if s._gsiApplyVisual then s._gsiApplyVisual("PUSHED") end end)
+        btn:HookScript("OnMouseUp", function(s) if s._gsiApplyVisual then s._gsiApplyVisual("HOVER") end end)
+        if btn.HookScript then
+            pcall(function()
+                btn:HookScript("OnEnable", function(s) if s._gsiApplyVisual then s._gsiApplyVisual("NORMAL") end end)
+                btn:HookScript("OnDisable", function(s) if s._gsiApplyVisual then s._gsiApplyVisual("NORMAL") end end)
+            end)
+        end
     end
 
     return btn
