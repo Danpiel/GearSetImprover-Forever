@@ -1,3 +1,14 @@
+# GearSetImprover Forever v1.6.3
+
+### Bugfixes, Recommendations Dropdowns & New Icon
+
+* **Fixed `C stack overflow` in `SkinButton` / Recommendations tab (`UI_Shared.lua`, `UI_Tab_Recs.lua`):** `GSI_UI:SkinButton` now installs `HookScript` handlers only once per button instead of stacking duplicate wrappers on repeated refreshes.
+* **Fixed `ItemOverlay` texture sublevel error (`ItemOverlay.lua`):** Tier arrows now use sublevels `4..6` (clamped to `<= 7`) so `CreateTexture` never exceeds WoW's valid `-8..7` sublevel range when rendering 3 upgrade arrows.
+* **Recommendations filter dropdowns (`UI_Tab_Recs.lua`):** Replaced the source and level cycle buttons with proper dropdown menus matching GSI's header dropdown style.
+* **New addon icon (`icon.png`, `Textures/icon.png`):** Updated to the new crisp 256×256 emblem with adjusted `TexCoord` margins across the header and Character Frame tab.
+
+---
+
 # GearSetImprover Forever v1.6.2
 
 ### Adaptive Character Frame Tab for EllesmereUI & Custom UIs
