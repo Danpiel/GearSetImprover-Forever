@@ -390,7 +390,7 @@ function GSI_SideTab:SyncState()
                 tab.Icon:SetTexture(GSI_FALLBACK_ICON)
             end
             if tab.Icon.SetTexCoord then
-                tab.Icon:SetTexCoord(0.14, 0.86, 0.14, 0.86)
+                tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             end
             tab.Icon:Show()
         end
@@ -566,7 +566,7 @@ function GSI_SideTab:ApplyStyle()
             tab.EUI_Icon:SetTexture(GSI_FALLBACK_ICON)
         end
         if tab.EUI_Icon.SetTexCoord then
-            tab.EUI_Icon:SetTexCoord(0.14, 0.86, 0.14, 0.86)
+            tab.EUI_Icon:SetTexCoord(0.04, 0.96, 0.04, 0.96)
         end
         tab.EUI_Icon:Show()
 
@@ -624,7 +624,7 @@ function GSI_SideTab:ApplyStyle()
                 tab.Icon:SetSize(50, 50)
             end
             if tab.Icon.SetTexCoord then
-                tab.Icon:SetTexCoord(0.14, 0.86, 0.14, 0.86)
+                tab.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             end
             tab.Icon:Show()
         end

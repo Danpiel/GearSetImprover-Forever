@@ -108,7 +108,7 @@ ApplyMicroBorder(mainFrame.iconFrame, T.borderSpecular)
 mainFrame.icon = mainFrame.iconFrame:CreateTexture(nil, "ARTWORK")
 mainFrame.icon:SetAllPoints()
 mainFrame.icon:SetTexture("Interface\\AddOns\\GearSetImprover\\Textures\\icon.png")
-mainFrame.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+mainFrame.icon:SetTexCoord(0.04, 0.96, 0.04, 0.96)
 
 -- Brand Typography
 mainFrame.title = CreateText(mainFrame.header, "TITLE", "GEARSET IMPROVER", "LEFT")
