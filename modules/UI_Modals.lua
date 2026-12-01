@@ -25,7 +25,7 @@ local function GetAddonVersion()
     elseif GetAddOnMetadata then
         ver = GetAddOnMetadata("GearSetImprover", "Version")
     end
-    return (ver and ver ~= "") and ver or "1.6.1"
+    return (ver and ver ~= "") and ver or "1.6.2"
 end
 
 -- CREDITS & ACKNOWLEDGMENTS MODAL

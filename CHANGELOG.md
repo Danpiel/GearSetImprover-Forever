@@ -1,3 +1,14 @@
+# GearSetImprover Forever v1.6.2
+
+### Adaptive Character Frame Tab for EllesmereUI & Custom UIs
+
+* **Automatic horizontal / vertical Character Frame tab layout (`SideTab.lua`):**
+  - Automatically detects whether `CharacterFrame.ModeTabs` are arranged horizontally along the bottom (EllesmereUI default bottom tabs, ChonkyCharacterSheet `skinchartabs`) or vertically along the right side (Blizzard default, ElvUI, EllesmereUI "Use Side Tabs", CCS unskinned).
+  - Styles the GSI tab as a matching 30px flat dark bottom tab (with icon, `GSI` label, sibling font, hover highlight, active underline, and top-anchored tooltip) when EllesmereUI bottom mode tabs are active.
+  - Matches sibling tab scale (e.g. `0.9` in EllesmereUI "Use Side Tabs") and exact tab spacing in both orientations, and re-syncs automatically when `ModeTabs` is shown or resized.
+
+---
+
 # GearSetImprover Forever v1.6.1
 
 ### Disenchant Guard on WoW Forever, Dropdown and Taint Fixes
