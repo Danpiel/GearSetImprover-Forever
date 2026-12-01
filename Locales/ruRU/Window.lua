@@ -311,6 +311,16 @@ GSI_AddTranslations("ruRU", {
     ["|cff00ff00Modular:|r Split |cffffffffProfiles_v2_2|r into |cffffffffmodules/profiles/|r and extracted |cffffffffTooltipScanner|r, |cffffffffCapMath|r, |cffffffffEquipManager|r, |cffffffffSpecSets|r, and |cffffffffMacroPresets|r."] = "|cff00ff00Модули:|r |cffffffffProfiles_v2_2|r разделён на |cffffffffmodules/profiles/|r, вынесены |cffffffffTooltipScanner|r, |cffffffffCapMath|r, |cffffffffEquipManager|r, |cffffffffSpecSets|r и |cffffffffMacroPresets|r.",
 })
 
+-- v1.6.0 what's new
+GSI_AddTranslations("ruRU", {
+    ["|cffffcc00Version 1.6.0 (Recommendations, Ratings on Item Icons, Every Language, Trinkets Scored)|r"] = "|cffffcc00Версия 1.6.0 (рекомендации, оценка на иконках, все языки, оценка аксессуаров)|r",
+    ["|cff00ff00New:|r Recommendations tab: per slot, the WoW Forever gear that beats yours, with its source (boss, quest, vendor, crafting, reputation, PvP); trinkets ranked by Wowhead's BiS guide of your spec."] = "|cff00ff00Новое:|r вкладка «Рекомендации»: для каждой ячейки экипировка WoW Forever лучше вашей и где её взять (босс, задание, торговец, ремесло, репутация, PvP); аксессуары по BiS-гайду Wowhead для вашей специализации.",
+    ["|cff00ff00New:|r Upgrade arrows and numbers on item icons in bags, bank, merchants, loot, quest rewards, EllesmereUI Bags and Baganator; every element set on the new Rating display page (|cffffffff/gsi rating|r)."] = "|cff00ff00Новое:|r стрелки и числа улучшений на иконках в сумках, банке, у торговцев, в добыче, наградах за задания, EllesmereUI Bags и Baganator; всё настраивается на новой странице «Отображение рейтинга» (|cffffffff/gsi rating|r).",
+    ["|cff00ff00New:|r Every language of the WoW Forever client; item stats no longer depend on the client language."] = "|cff00ff00Новое:|r все языки клиента WoW Forever; характеристики предметов больше не зависят от языка клиента.",
+    ["|cff00ff00New:|r Trinkets are scored with their Use and proc effects (wowsims sims where they exist); Feral Combat skill counts for Cat and Bear."] = "|cff00ff00Новое:|r аксессуары оцениваются с эффектами «Использование» и срабатываниями (по симуляциям wowsims, где они есть); навык «Бой в облике зверя» учитывается для кошки и медведя.",
+    ["|cff00ff00Changed:|r The Settings tab is gone: spec cards are on Macros & Sets, switches in the settings (gear in the header)."] = "|cff00ff00Изменено:|r вкладки «Настройки» больше нет: карточки специализаций на вкладке «Макросы и комплекты», переключатели в настройках (шестерёнка в заголовке).",
+})
+
 -- v1.5.1 what's new
 GSI_AddTranslations("ruRU", {
     ["|cffffcc00Version 1.5.1 (Russian Translation, Spec Cards, Sets & Weights in Sync, EllesmereUI)|r"] = "|cffffcc00Версия 1.5.1 (русский перевод, карточки специализаций, комплекты и веса заодно, EllesmereUI)|r",

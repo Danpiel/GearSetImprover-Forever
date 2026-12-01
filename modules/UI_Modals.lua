@@ -25,7 +25,7 @@ local function GetAddonVersion()
     elseif GetAddOnMetadata then
         ver = GetAddOnMetadata("GearSetImprover", "Version")
     end
-    return (ver and ver ~= "") and ver or "1.5.1"
+    return (ver and ver ~= "") and ver or "1.6.0"
 end
 
 -- CREDITS & ACKNOWLEDGMENTS MODAL
@@ -403,6 +403,14 @@ function GSI_UI:OpenChangelog()
     end
 
     local logText = table.concat({
+        L["|cffffcc00Version 1.6.0 (Recommendations, Ratings on Item Icons, Every Language, Trinkets Scored)|r"],
+        "--------------------------------------------------",
+        L["|cff00ff00New:|r Recommendations tab: per slot, the WoW Forever gear that beats yours, with its source (boss, quest, vendor, crafting, reputation, PvP); trinkets ranked by Wowhead's BiS guide of your spec."],
+        L["|cff00ff00New:|r Upgrade arrows and numbers on item icons in bags, bank, merchants, loot, quest rewards, EllesmereUI Bags and Baganator; every element set on the new Rating display page (|cffffffff/gsi rating|r)."],
+        L["|cff00ff00New:|r Every language of the WoW Forever client; item stats no longer depend on the client language."],
+        L["|cff00ff00New:|r Trinkets are scored with their Use and proc effects (wowsims sims where they exist); Feral Combat skill counts for Cat and Bear."],
+        L["|cff00ff00Changed:|r The Settings tab is gone: spec cards are on Macros & Sets, switches in the settings (gear in the header)."],
+        "",
         L["|cffffcc00Version 1.5.1 (Russian Translation, Spec Cards, Sets & Weights in Sync, EllesmereUI)|r"],
         "--------------------------------------------------",
         L["|cff00ff00New:|r Russian translation of everything you see; GSI's Equipment Sets get names in your language without the |cffffffffGSI:|r prefix, older ones are renamed by themselves."],

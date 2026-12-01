@@ -1,4 +1,4 @@
-# GearSetImprover Forever (unreleased)
+# GearSetImprover Forever v1.6.0
 
 ### Recommendations, Ratings on Item Icons, Every Language, Trinkets Scored
 
