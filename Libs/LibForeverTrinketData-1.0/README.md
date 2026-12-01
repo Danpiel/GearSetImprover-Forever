@@ -60,3 +60,14 @@ scripts/trinkets.sh ids.txt sim-trinkets.json -iterations 5000
 
 then here `node simvalues.js sim-trinkets.json`. `ids.txt` is every trinket
 ID with a Use or proc effect in `Data\Trinkets.lua`.
+
+## Best in Slot guides
+
+`Data\BiS.lua` holds the trinkets of Wowhead's WoW Forever Best in Slot guides
+(`wowhead.com/forever/guide/classes/<class>/<spec>/bis-gear`), per guide in its
+order with their tier (`lib:GetBiSTrinkets`, `lib:GetBiSRank`). To refresh, in
+the addon's `tools/forever-data`:
+
+```
+node bis.js --refresh
+```

@@ -30,6 +30,12 @@
 --   lib:GetSimValue(itemID, specKey)     -> value, ref: the Use/proc effects'
 --                                           DPS from wowsims, in points of ref
 --                                           (Data\SimValues.lua), or nil
+--   lib:GetBiSTrinkets(guide)            -> { { itemID, tier }, ... }: the
+--                                           trinkets of Wowhead's Forever BiS
+--                                           guide ("shaman/elemental", ...) in
+--                                           its order (Data\BiS.lua), or nil
+--   lib:GetBiSRank(guide, itemID)        -> position, tier (1 BiS, 2 Great,
+--                                           3 Good, 4 situational), or nil
 --   lib:Uptime(effect [, opts])          -> share of time an effect is up, 0..1
 --   lib:Rate(effect [, opts])            -> firings per second
 --   lib:GetText(textTable [, locale])    -> the text in the locale
@@ -221,6 +227,24 @@ function lib:GetSimValue(itemID, specKey)
     local v = spec and spec.items[tonumber(itemID) or 0]
     if v == nil then return nil end
     return v, spec.ref
+end
+
+-- Wowhead's WoW Forever Best in Slot guides (Data\BiS.lua): a guide's trinkets
+-- in its order. guide: "shaman/elemental", "druid/feral-dps", "druid/feral-tank" ...
+function lib:GetBiSTrinkets(guide)
+    return self.BiS and self.BiS[guide]
+end
+
+-- A trinket's place in a guide: position (1 = first), tier (1 BiS, 2 Great,
+-- 3 Good, 4 situational and the rest); nil when the guide does not list it
+function lib:GetBiSRank(guide, itemID)
+    local list = self.BiS and self.BiS[guide]
+    if not list then return nil end
+    itemID = tonumber(itemID) or 0
+    for pos, e in ipairs(list) do
+        if e[1] == itemID then return pos, e[2] end
+    end
+    return nil
 end
 
 function lib:GetTrinketStats(itemID, opts)
