@@ -269,33 +269,136 @@ end
 -- The tab
 -- ------------------------------------------------------------
 
-local function CycleButton(parent, width, values, get, set, tip)
+local openRecsMenus = {}
+local recsBackdrop
+
+local function CloseRecsMenus()
+    for _, m in ipairs(openRecsMenus) do
+        if m and m:IsShown() then m:Hide() end
+    end
+    if recsBackdrop then recsBackdrop:Hide() end
+end
+
+local function EnsureRecsBackdrop()
+    if recsBackdrop then return recsBackdrop end
+    recsBackdrop = CreateFrame("Button", "GSI_RecsDropdownBackdrop", UIParent)
+    recsBackdrop:SetFrameStrata("FULLSCREEN_DIALOG")
+    recsBackdrop:SetFrameLevel(450)
+    recsBackdrop:SetAllPoints(UIParent)
+    recsBackdrop:EnableMouse(true)
+    recsBackdrop:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    recsBackdrop:SetScript("OnClick", CloseRecsMenus)
+    recsBackdrop:Hide()
+    return recsBackdrop
+end
+
+local function LayoutDropdownLabel(btn)
+    local fs = btn.GetFontString and btn:GetFontString()
+    if not fs then return end
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", btn, "LEFT", 8, 0)
+    if btn.arrow then
+        fs:SetPoint("RIGHT", btn.arrow, "LEFT", -3, 0)
+    else
+        fs:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
+    end
+    if fs.SetJustifyH then fs:SetJustifyH("LEFT") end
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+end
+
+local function DropdownButton(parent, width, values, get, set, tip)
+    local T = GSI_UI.THEME
     local b = CreateFrame("Button", nil, parent, BACKDROP_TEMPLATE)
     b:SetSize(width, 24)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
     local function Label()
         local cur = get()
         for _, v in ipairs(values) do if v[1] == cur then return v[2] end end
         return values[1][2]
     end
+
+    local itemH, itemGap, pad = 24, 2, 4
+    local menu = CreateFrame("Frame", nil, UIParent, BACKDROP_TEMPLATE)
+    menu:SetSize(width, pad * 2 + #values * itemH + math.max(0, #values - 1) * itemGap)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:SetFrameLevel(500)
+    menu:SetClampedToScreen(true)
+    menu:EnableMouse(true)
+    menu:Hide()
+    GSI_UI:SkinFrame(menu, T.bgCardBottom, true)
+    openRecsMenus[#openRecsMenus + 1] = menu
+
+    local menuItems = {}
+    for i, v in ipairs(values) do
+        local item = CreateFrame("Button", nil, menu, BACKDROP_TEMPLATE)
+        item:SetSize(width - pad * 2, itemH)
+        item:SetPoint("TOP", menu, "TOP", 0, -pad - (i - 1) * (itemH + itemGap))
+        item:SetFrameLevel(510)
+        item:EnableMouse(true)
+        item:RegisterForClicks("LeftButtonUp")
+        GSI_UI:SkinButton(item, v[2], "SECONDARY")
+        LayoutDropdownLabel(item)
+        item._val = v[1]
+        item:SetScript("OnClick", function()
+            CloseRecsMenus()
+            set(v[1])
+            b:Refresh()
+        end)
+        menuItems[i] = item
+    end
+
+    local function RefreshMenuSelection()
+        local cur = get()
+        for _, item in ipairs(menuItems) do
+            GSI_UI:SkinButton(item, item:GetText(), item._val == cur and "PRIMARY" or "SECONDARY")
+            LayoutDropdownLabel(item)
+        end
+    end
+
     function b:Refresh()
         self:SetText(Label())
+        LayoutDropdownLabel(self)
+        if menu:IsShown() then
+            RefreshMenuSelection()
+        end
     end
-    b:SetScript("OnClick", function(self, mouse)
-        local cur, i = get(), 1
-        for n, v in ipairs(values) do if v[1] == cur then i = n end end
-        i = (mouse == "RightButton") and (i - 2) % #values + 1 or i % #values + 1
-        set(values[i][1])
-        self:Refresh()
+
+    menu:HookScript("OnShow", function()
+        if b.arrow then b.arrow:SetExpanded(true) end
+        EnsureRecsBackdrop():Show()
+    end)
+    menu:HookScript("OnHide", function()
+        if b.arrow then b.arrow:SetExpanded(false) end
+        local anyOpen = false
+        for _, m in ipairs(openRecsMenus) do
+            if m and m:IsShown() then anyOpen = true; break end
+        end
+        if not anyOpen and recsBackdrop then recsBackdrop:Hide() end
+    end)
+
+    b:SetScript("OnClick", function(self)
+        if menu:IsShown() then
+            CloseRecsMenus()
+            return
+        end
+        CloseRecsMenus()
+        RefreshMenuSelection()
+        menu:ClearAllPoints()
+        menu:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
+        menu:Show()
     end)
     b:SetScript("OnEnter", function(self)
+        if menu:IsShown() then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:AddLine(tip, 1, 1, 1)
-        GameTooltip:AddLine(L["Left click: next, right click: back."], 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     GSI_UI:SkinButton(b, Label(), "SECONDARY")
+    b.arrow = GSI_UI:CreateChevron(b, 14)
+    b.arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
     b:Refresh()
     return b
 end
@@ -350,12 +453,15 @@ function GSI_UI:DrawRecommendations(parent)
     filters:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 156, -12)
     filters:SetPoint("RIGHT", parent, "RIGHT", -20, 0)
     filters:SetHeight(26)
-    local kindBtn = CycleButton(filters, 170, KINDS, function() return State().kind end,
+    local kindBtn = DropdownButton(filters, 170, KINDS, function() return State().kind end,
         function(v) State().kind = v; GSI_UI:UpdateRecommendations(parent, true) end, L["Where it comes from"])
     kindBtn:SetPoint("LEFT", 0, 0)
-    local levelBtn = CycleButton(filters, 170, LEVELS, function() return State().level end,
+    local levelBtn = DropdownButton(filters, 170, LEVELS, function() return State().level end,
         function(v) State().level = v; GSI_UI:UpdateRecommendations(parent, true) end, L["Required level"])
     levelBtn:SetPoint("LEFT", kindBtn, "RIGHT", 6, 0)
+    if parent.HookScript then
+        parent:HookScript("OnHide", CloseRecsMenus)
+    end
     local later = CreateFrame("CheckButton", nil, filters, "UICheckButtonTemplate")
     later:SetSize(22, 22)
     later:SetPoint("LEFT", levelBtn, "RIGHT", 6, 0)
