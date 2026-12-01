@@ -105,6 +105,8 @@ GSI_Config.JunkThreshold = 5
 GSI_Config.JunkIncludeOtherArmor = false
 GSI_Config.JunkIncludeWhiteGear = true
 GSI_Config.JunkIncludeUnusableGear = true
+GSI_Config.DEValueWarning = true
+GSI_Config.DEWarnSoulboundAH = false
 
 -- Default settings for Upgrade Toast notifications and overlays
 GSI_Config.EnableUpgradeToast = true

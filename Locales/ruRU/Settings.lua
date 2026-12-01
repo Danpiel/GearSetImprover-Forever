@@ -248,3 +248,15 @@ GSI_AddTranslations("ruRU", {
     ["Picking a mode or a spec in the GSI window's header (or /gsi mode, /gsi spec) puts on that spec's set for those weights, after combat if you are fighting. A spec without a set for them: its only set, or you choose one."] = "Выбор режима или специализации в шапке окна GSI (или /gsi mode, /gsi spec) надевает комплект этой специализации для этих весов, в бою — после боя. Если такого комплекта нет: единственный комплект специализации или выбор из нескольких.",
     ["Putting on one of the sets on the spec pages (with the Equipment Manager, another addon or GSI) makes its spec the one scored and turns its weights on. The spec your talents play goes back to Auto."] = "Когда вы надеваете комплект со страниц специализаций (через менеджер экипировки, другой аддон или GSI), его специализация становится оцениваемой и включаются его веса. Специализация ваших текущих талантов возвращает режим «Авто».",
 })
+
+-- Disenchant Value Warning settings
+GSI_AddTranslations("ruRU", {
+    ["Disenchant Value Warning"] = "Предупреждение о цене распыления",
+    ["Warn before disenchanting if DE value is below Vendor or AH price"] = "Предупреждать перед распылением, если цена ниже торговца или аукциона",
+    ["Also compare Auction House price for Soulbound items"] = "Также сравнивать цену аукциона для персональных предметов",
+    ["Uses Simple Disenchant Tooltip (plus TSM/Auctionizer/Auctionator) to warn before disenchanting if the expected material value is lower than Vendor or Auction House price."] = "Использует Simple Disenchant Tooltip (а также TSM/Auctionizer/Auctionator), чтобы предупредить перед распылением, если ожидаемая стоимость материалов ниже цены торговца или аукциона.",
+    ["Warn when disenchant value is lower"] = "Предупреждать, если распыление невыгодно",
+    ["Uses Simple Disenchant Tooltip (plus TSM/Auctionizer) to warn before disenchanting if expected value is below Vendor or AH price."] = "Использует Simple Disenchant Tooltip (и TSM/Auctionizer), чтобы предупредить перед распылением, если ожидаемая стоимость ниже цены торговца или аукциона.",
+    ["Compare AH price on Soulbound items too"] = "Сравнивать цену аукциона и для персональных",
+    ["Unbound (BoE) items always compare against AH prices. Enable this to also compare AH prices on Soulbound items."] = "Неперсональные (BoE) предметы всегда сравниваются с аукционом. Включите, чтобы сравнивать и персональные предметы.",
+})

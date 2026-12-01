@@ -1,3 +1,40 @@
+# GearSetImprover Forever v1.5.4
+
+### Full German (`deDE`) Language Pack
+
+* **German (`deDE`) Localization (`Locales/deDE/`):**
+  - Added complete German translations across `Bags.lua`, `Macros.lua`, `Scores.lua`, `Settings.lua`, and `Window.lua`, covering the main window, tabs, tooltips, stat & specialization names, macro manager, settings (GSI, Blizzard Options, EllesmereUI), upgrade toasts, and Disenchant Value Warnings.
+  - Added localized `Notes-deDE` metadata in `GearSetImprover.toc`.
+
+---
+
+# GearSetImprover Forever v1.5.3
+
+### English Consistency & Localization Cleanup
+
+* **Consistent English Default UI (`Locales/Locales.lua`):** Removed partial `deDE` translation overrides so all new Disenchant Value Warning strings remain in English on non-Russian clients until a complete `deDE` language pack is added.
+* **Complete Russian (`ruRU`) Settings & Changelog (`Locales/ruRU/Settings.lua`, `Locales/ruRU/Window.lua`):** Added Russian translations for the new Disenchant Value Warning settings and changelog entries.
+
+---
+
+# GearSetImprover Forever v1.5.2
+
+### Disenchant Value Warning, Multi-Database AH Pricing & Bag Protection
+
+* **Disenchant Value Protection & Confirmation Modal (`JunkTab.lua`):**
+  - Prevents accidentally disenchanting items whose expected material value is lower than their **Vendor sell price** or **Auction House price**.
+  - Displays a side-by-side price comparison popup (`GSI_DEWarningModal`) with 1-click **Disenchant Anyway** (`SecureActionButtonTemplate`), **Skip Item**, and **Lock Item** actions.
+* **Simple Disenchant Tooltip & Multi-Database Price Support:**
+  - Integrates with **Simple Disenchant Tooltip** for expected disenchant outcomes (including locale-safe numeric `classID` armor/weapon classification for non-English clients).
+  - Automatically queries **TradeSkillMaster (TSM)**, **Auctionizer**, **Auctionator**, and **Blackthornes Tradeskills (`Blackthornes_TS`)** (with random-suffix item link support and WoW Forever tooltip vendor sell price resolution).
+* **Every Disenchant Workflow Covered (`JunkTab.lua`, `TooltipHook.lua`):**
+  - Protects Clean-up per-item buttons (`! Disenchant` visual badge), batch Clean-up & Merchant `DE` buttons, the `GSI: DE Clean` action bar macro, and **direct Spellbook/Actionbar Disenchant clicks in bags** (`GSI_BagDisenchantGuard`).
+  - Appends a live **`! Do not disenchant`** value-loss indicator to item tooltips when hovering affected items.
+* **Configurable Settings & Localization (`UI_Tab_Settings.lua`, `UI_BlizzardOptions.lua`, `EllesmereUI.lua`, `Locales/`):**
+  - Toggleable in GSI Settings, Blizzard AddOn Options, and EllesmereUI (including optional AH price comparison on Soulbound items), with English default text and Russian (`ruRU`) localization.
+
+---
+
 # GearSetImprover Forever v1.5.1
 
 ### Russian Translation, Spec Cards, Sets & Weights in Sync, EllesmereUI

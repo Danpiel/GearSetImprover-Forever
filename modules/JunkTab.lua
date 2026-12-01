@@ -651,7 +651,455 @@ end
 GSI_UI.HasDisenchantSpell = HasDisenchantSpell
 
 local _sessionSkippedDE = {}
+local _sessionApprovedDE = {}
 local _lastDEBusyTime = 0
+
+local GOLD_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:0:0|t"
+local SILVER_ICON = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:0:0|t"
+local COPPER_ICON = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:0:0|t"
+
+local function FormatCopperMoney(copper)
+    if type(copper) ~= "number" or copper ~= copper then
+        return "0 " .. COPPER_ICON
+    end
+    copper = math.floor(copper + 0.5)
+    if copper <= 0 then
+        return "0 " .. COPPER_ICON
+    end
+    local SDT = _G.SimpleDisenchantTooltip
+    if SDT and SDT.Pricing and SDT.Pricing.FormatMoney then
+        local ok, formatted = pcall(SDT.Pricing.FormatMoney, SDT.Pricing, copper)
+        if ok and type(formatted) == "string" and formatted ~= "" then
+            return formatted
+        end
+    end
+    local gold = math.floor(copper / 10000)
+    local silver = math.floor((copper % 10000) / 100)
+    local copperPart = copper % 100
+    local parts = {}
+    if gold > 0 then
+        parts[#parts + 1] = tostring(gold) .. " " .. GOLD_ICON
+    end
+    if silver > 0 then
+        local sTxt = (gold > 0) and string.format("%02d", silver) or tostring(silver)
+        parts[#parts + 1] = sTxt .. " " .. SILVER_ICON
+    end
+    if copperPart > 0 or #parts == 0 then
+        local cTxt = (gold > 0 or silver > 0) and string.format("%02d", copperPart) or tostring(copperPart)
+        parts[#parts + 1] = cTxt .. " " .. COPPER_ICON
+    end
+    return table.concat(parts, " ")
+end
+
+local function IsBagItemSoulbound(bagID, slotID, link)
+    if bagID ~= nil and slotID ~= nil then
+        if C_Container and C_Container.GetContainerItemInfo then
+            local ok, info = pcall(C_Container.GetContainerItemInfo, bagID, slotID)
+            if ok and type(info) == "table" and info.isBound ~= nil then
+                return info.isBound == true
+            end
+        end
+        if ItemLocation and ItemLocation.CreateFromBagAndSlot and C_Item and C_Item.IsBound then
+            local okLoc, loc = pcall(ItemLocation.CreateFromBagAndSlot, ItemLocation, bagID, slotID)
+            if okLoc and loc then
+                local okBound, isBound = pcall(C_Item.IsBound, loc)
+                if okBound and isBound ~= nil then
+                    return isBound == true
+                end
+            end
+        end
+        if C_TooltipInfo and C_TooltipInfo.GetBagItem then
+            local okTip, data = pcall(C_TooltipInfo.GetBagItem, bagID, slotID)
+            if okTip and data and data.lines then
+                for _, line in ipairs(data.lines) do
+                    local left = line.leftText
+                    if left then
+                        if (ITEM_SOULBOUND and left == ITEM_SOULBOUND)
+                           or (ITEM_ACCOUNTBOUND and left == ITEM_ACCOUNTBOUND)
+                           or (ITEM_BNETACCOUNTBOUND and left == ITEM_BNETACCOUNTBOUND)
+                           or (ITEM_BIND_QUEST and left == ITEM_BIND_QUEST)
+                           or left == "Soulbound"
+                           or left == "Seelengebunden" then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if link then
+        local bindType = select(14, GetItemInfo(link))
+        if bindType == 1 then -- LE_ITEM_BIND_ON_ACQUIRE
+            return true
+        end
+    end
+    return false
+end
+
+local function GetExternalAuctionPrice(itemID, itemLink)
+    if type(itemID) ~= "number" then return nil end
+
+    -- 1. TradeSkillMaster (TSM_API)
+    local tsm = _G.TSM_API
+    if type(tsm) == "table" and type(tsm.GetCustomPriceValue) == "function" then
+        local itemString = "i:" .. tostring(itemID)
+        if itemLink and type(tsm.ToItemString) == "function" then
+            local okLink, converted = pcall(tsm.ToItemString, itemLink)
+            if okLink and type(converted) == "string" and converted ~= "" then
+                itemString = converted
+            end
+        end
+        local SDT = _G.SimpleDisenchantTooltip
+        local primarySource = (SDT and SDT.Config and SDT.Config.TSM_PRICE_SOURCE) or "DBMarket"
+        local ok, price = pcall(tsm.GetCustomPriceValue, primarySource, itemString)
+        if ok and type(price) == "number" and price > 0 then
+            return price
+        end
+        if primarySource ~= "DBMinBuyout" then
+            local ok2, price2 = pcall(tsm.GetCustomPriceValue, "DBMinBuyout", itemString)
+            if ok2 and type(price2) == "number" and price2 > 0 then
+                return price2
+            end
+        end
+    end
+
+    -- 2. Auctionizer (AuctionizerApi) - supports itemLink with random suffixes
+    local aucApi = _G.AuctionizerApi
+    if type(aucApi) == "table" and type(aucApi.GetPrice) == "function" then
+        if itemLink then
+            local ok, price = pcall(aucApi.GetPrice, aucApi, itemLink)
+            if ok and type(price) == "number" and price > 0 then
+                return price
+            end
+        end
+        local ok, price = pcall(aucApi.GetPrice, aucApi, itemID)
+        if ok and type(price) == "number" and price > 0 then
+            return price
+        end
+    end
+
+    -- 3. Auctionator (Auctionator.API.v1)
+    local ator = _G.Auctionator and _G.Auctionator.API and _G.Auctionator.API.v1
+    if type(ator) == "table" then
+        if itemLink and type(ator.GetAuctionPriceByItemLink) == "function" then
+            local ok, price = pcall(ator.GetAuctionPriceByItemLink, "GearSetImprover", itemLink)
+            if ok and type(price) == "number" and price > 0 then
+                return price
+            end
+        end
+        if type(ator.GetAuctionPriceByItemID) == "function" then
+            local ok, price = pcall(ator.GetAuctionPriceByItemID, "GearSetImprover", itemID)
+            if ok and type(price) == "number" and price > 0 then
+                return price
+            end
+        end
+    end
+
+    -- 4. Blackthornes_TS (BlackthornesTS / BlackthornesTS_API)
+    local bts = _G.BlackthornesTS
+    if type(bts) == "table" and type(bts.Prices) == "table" and type(bts.Prices.GetValue) == "function" then
+        local ok, price = pcall(bts.Prices.GetValue, bts.Prices, itemID, "market", itemLink)
+        if ok and type(price) == "number" and price > 0 then
+            return math.floor(price + 0.5)
+        end
+    end
+    local btsApi = _G.BlackthornesTS_API
+    if type(btsApi) == "table" and type(btsApi.GetPrice) == "function" then
+        if itemLink then
+            local ok, price = pcall(btsApi.GetPrice, itemLink)
+            if ok and type(price) == "number" and price > 0 then
+                return price
+            end
+        end
+        local ok, price = pcall(btsApi.GetPrice, itemID)
+        if ok and type(price) == "number" and price > 0 then
+            return price
+        end
+    end
+
+    return nil
+end
+
+local _vendorPriceMemo = {}
+local function GetReliableVendorPrice(itemID, link)
+    if type(itemID) == "number" and _vendorPriceMemo[itemID] ~= nil then
+        return _vendorPriceMemo[itemID] or 0
+    end
+    local bts = _G.BlackthornesTS
+    if type(bts) == "table" and type(bts.Util) == "table" and type(bts.Util.GetVendorSellPrice) == "function" and itemID then
+        local ok, price = pcall(bts.Util.GetVendorSellPrice, itemID)
+        if ok and type(price) == "number" and price > 0 then
+            _vendorPriceMemo[itemID] = price
+            return price
+        end
+    end
+    if itemID and C_TooltipInfo and C_TooltipInfo.GetItemByID then
+        local okTip, data = pcall(C_TooltipInfo.GetItemByID, itemID)
+        if okTip and type(data) == "table" and type(data.lines) == "table" then
+            local sellType = (Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice) or 11
+            for _, line in ipairs(data.lines) do
+                if type(line) == "table" then
+                    local price, kind = line.price, line.type
+                    if type(line.args) == "table" then
+                        for _, arg in ipairs(line.args) do
+                            if type(arg) == "table" then
+                                if arg.field == "type" and kind == nil then kind = arg.intVal end
+                                if arg.field == "price" and price == nil then price = arg.intVal end
+                            end
+                        end
+                    end
+                    if kind == sellType and type(price) == "number" and price > 0 then
+                        _vendorPriceMemo[itemID] = price
+                        return price
+                    end
+                end
+            end
+        end
+    end
+    local sellPrice = link and select(11, GetItemInfo(link))
+    if type(sellPrice) == "number" and sellPrice > 0 then
+        if itemID then _vendorPriceMemo[itemID] = sellPrice end
+        return sellPrice
+    end
+    return 0
+end
+
+local function GetMaterialUnitPrice(matItemID)
+    if type(matItemID) ~= "number" then return nil end
+    local SDT = _G.SimpleDisenchantTooltip
+    if SDT and SDT.Pricing and type(SDT.Pricing.GetUnitPrice) == "function" then
+        local ok, price = pcall(SDT.Pricing.GetUnitPrice, SDT.Pricing, matItemID)
+        if ok and type(price) == "number" and price > 0 then
+            return price
+        end
+    end
+    return GetExternalAuctionPrice(matItemID, nil)
+end
+
+function GSI_UI:EvaluateDisenchantValue(link, bagID, slotID)
+    local itemID = tonumber(type(link) == "string" and link:match("item:(%d+)"))
+    if not itemID then return nil end
+
+    local _, _, quality, ilvl, _, itemType, _, _, equipLoc, _, sellPrice, classID = GetItemInfo(link)
+    if (not classID or not equipLoc) and GetItemInfoInstant then
+        local _, _, _, eLoc, _, cID = GetItemInfoInstant(link)
+        equipLoc = equipLoc or eLoc
+        classID = classID or cID
+    end
+    local vendorPrice = GetReliableVendorPrice(itemID, link)
+    if vendorPrice <= 0 and type(sellPrice) == "number" and sellPrice > 0 then
+        vendorPrice = sellPrice
+    end
+    local isBound = IsBagItemSoulbound(bagID, slotID, link)
+    local rawAhPrice = GetExternalAuctionPrice(itemID, link)
+    local checkBoundAH = (GearSetImproverDB and GearSetImproverDB.deWarnSoulboundAH == true) or false
+    local effectiveAhPrice = (rawAhPrice and rawAhPrice > 0 and (not isBound or checkBoundAH)) and rawAhPrice or nil
+
+    local SDT = _G.SimpleDisenchantTooltip
+    local hasSDT = (type(SDT) == "table" and type(SDT.Materials) == "table")
+    local deValue = nil
+
+    if hasSDT then
+        local notDE = SDT.Materials.IsNotDisenchantable and SDT.Materials:IsNotDisenchantable(itemID)
+        local isMat = SDT.Materials.IsTracked and SDT.Materials:IsTracked(itemID)
+        if not notDE and not isMat then
+            local outcomes = SDT.Materials.GetOutcomesForItem and SDT.Materials:GetOutcomesForItem(itemID)
+            if (not outcomes or #outcomes == 0) and quality and ilvl and SDT.Materials.GetOutcomesForStats then
+                local qKey = SDT.Materials.QualityKey and SDT.Materials:QualityKey(quality)
+                local tKey = SDT.Materials.ClassifyItemType and (
+                    SDT.Materials:ClassifyItemType(classID, equipLoc)
+                    or SDT.Materials:ClassifyItemType(itemType, equipLoc)
+                )
+                if qKey and tKey then
+                    outcomes = SDT.Materials:GetOutcomesForStats(qKey, tKey, ilvl)
+                end
+            end
+            if type(outcomes) == "table" and #outcomes > 0 then
+                -- Primary: Simple Disenchant Tooltip's MostLikelyOutcome EV
+                local best = nil
+                if SDT.Pricing and type(SDT.Pricing.MostLikelyOutcome) == "function" then
+                    best = SDT.Pricing:MostLikelyOutcome(outcomes)
+                else
+                    local bestChance = -1
+                    for i = 1, #outcomes do
+                        local o = outcomes[i]
+                        if o and (o.chance or -1) > bestChance then
+                            best = o
+                            bestChance = o.chance or -1
+                        end
+                    end
+                end
+                if best then
+                    local uPrice = GetMaterialUnitPrice(best.id)
+                    if type(uPrice) == "number" and uPrice > 0 then
+                        local minQ = best.min or 1
+                        local maxQ = best.max or minQ
+                        local avgQ = (minQ + maxQ) / 2
+                        local chance = best.chance or 0
+                        deValue = (chance / 100) * avgQ * uPrice
+                    end
+                end
+                -- Fallback: weighted sum over any priced outcomes if most likely material has no price
+                if not deValue then
+                    local total = 0
+                    local pricedAny = false
+                    for i = 1, #outcomes do
+                        local o = outcomes[i]
+                        if o and o.id then
+                            local uPrice = GetMaterialUnitPrice(o.id)
+                            if type(uPrice) == "number" and uPrice > 0 then
+                                local minQ = o.min or 1
+                                local maxQ = o.max or minQ
+                                total = total + ((o.chance or 0) / 100) * ((minQ + maxQ) / 2) * uPrice
+                                pricedAny = true
+                            end
+                        end
+                    end
+                    if pricedAny and total > 0 then
+                        deValue = total
+                    end
+                end
+            end
+        end
+    end
+
+    local warnVendor = (deValue ~= nil and deValue > 0 and vendorPrice > 0 and deValue < vendorPrice)
+    local warnAH = (deValue ~= nil and deValue > 0 and effectiveAhPrice ~= nil and effectiveAhPrice > 0 and deValue < effectiveAhPrice)
+    local isWarning = warnVendor or warnAH
+    local bestAltValue = math.max(warnVendor and vendorPrice or 0, warnAH and effectiveAhPrice or 0)
+    local bestAltSource = (warnVendor and warnAH and "BOTH") or (warnAH and "AH") or (warnVendor and "VENDOR") or nil
+    local lossCopper = isWarning and math.max(0, bestAltValue - deValue) or 0
+
+    return {
+        itemID           = itemID,
+        link             = link,
+        bagID            = bagID,
+        slotID           = slotID,
+        hasSDT           = hasSDT,
+        deValue          = deValue,
+        vendorPrice      = vendorPrice,
+        rawAhPrice       = rawAhPrice,
+        effectiveAhPrice = effectiveAhPrice,
+        isBound          = isBound,
+        warnVendor       = warnVendor,
+        warnAH           = warnAH,
+        isWarning        = isWarning,
+        bestAltValue     = bestAltValue,
+        bestAltSource    = bestAltSource,
+        lossCopper       = lossCopper,
+    }
+end
+
+local function ShouldWarnBeforeDisenchant(item)
+    if not item or not item.link then return false, nil end
+    if GearSetImproverDB and GearSetImproverDB.deValueWarning == false then
+        return false, nil
+    end
+    if _sessionApprovedDE[item.link] then
+        return false, nil
+    end
+    local eval = GSI_UI:EvaluateDisenchantValue(item.link, item.bagID, item.slotID)
+    if eval and eval.isWarning then
+        return true, eval
+    end
+    return false, eval
+end
+
+GSI_UI.FormatCopperMoney = FormatCopperMoney
+GSI_UI.ShouldWarnBeforeDisenchant = ShouldWarnBeforeDisenchant
+
+local function IsDisenchantCursorActive()
+    return (SpellIsTargeting and SpellIsTargeting()) and (IsCurrentSpell and IsCurrentSpell(13262)) and true or false
+end
+
+local function SyncBagGuardPosition(guard, owner)
+    if not guard or not owner or not owner.GetLeft then return false end
+    local left, bottom = owner:GetLeft(), owner:GetBottom()
+    local w, h = owner:GetWidth(), owner:GetHeight()
+    if not left or not bottom or not w or not h or w <= 0 or h <= 0 then
+        return false
+    end
+    local parentScale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
+    local ownerScale = (owner.GetEffectiveScale and owner:GetEffectiveScale()) or 1
+    local scale = ownerScale / parentScale
+    guard:ClearAllPoints()
+    guard:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * scale, bottom * scale)
+    guard:SetSize(w * scale, h * scale)
+    return true
+end
+
+function GSI_UI:ArmBagDisenchantGuard(owner, item, eval)
+    if InCombatLockdown and InCombatLockdown() then return end
+    if not IsDisenchantCursorActive() then return end
+    if not owner or type(owner) ~= "table" or not owner.IsVisible or not owner:IsVisible() or not owner.GetLeft then
+        return
+    end
+    if owner == self.deWarningModal or (owner.GetName and owner:GetName() == "GSI_BagDisenchantGuard")
+       or owner == _G["GSI_CleanUpDisenchantBtn"] or owner == _G["GSI_MerchantDisenchantBtn"]
+       or owner._targetItem ~= nil then
+        return
+    end
+
+    local guard = self._bagDisenchantGuard
+    if not guard then
+        guard = CreateFrame("Button", "GSI_BagDisenchantGuard", UIParent)
+        guard:SetFrameStrata("TOOLTIP")
+        guard:SetFrameLevel(100)
+        guard:EnableMouse(true)
+        guard:RegisterForClicks("AnyUp")
+        guard:Hide()
+
+        local bg = guard:CreateTexture(nil, "OVERLAY")
+        bg:SetAllPoints()
+        bg:SetColorTexture(1, 0.2, 0.1, 0.18)
+
+        local function Edge(p1, p2, w, h)
+            local t = guard:CreateTexture(nil, "OVERLAY")
+            t:SetColorTexture(1, 0.3, 0.2, 0.9)
+            t:SetPoint(p1, guard, p1, 0, 0)
+            t:SetPoint(p2, guard, p2, 0, 0)
+            if w then t:SetWidth(w) end
+            if h then t:SetHeight(h) end
+        end
+        Edge("TOPLEFT", "TOPRIGHT", nil, 2)
+        Edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 2)
+        Edge("TOPLEFT", "BOTTOMLEFT", 2, nil)
+        Edge("TOPRIGHT", "BOTTOMRIGHT", 2, nil)
+
+        guard:SetScript("OnClick", function(selfGuard)
+            if SpellIsTargeting and SpellIsTargeting() and SpellStopTargeting then
+                pcall(SpellStopTargeting)
+            end
+            local targetItem, targetEval = selfGuard._item, selfGuard._eval
+            selfGuard:Hide()
+            if targetItem and targetEval then
+                GSI_UI:ShowDisenchantWarningModal(targetItem, targetEval)
+            end
+        end)
+
+        guard:SetScript("OnUpdate", function(selfGuard)
+            if (InCombatLockdown and InCombatLockdown()) or not IsDisenchantCursorActive()
+               or not selfGuard._owner or not selfGuard._owner:IsVisible() then
+                selfGuard:Hide()
+                return
+            end
+            if selfGuard.IsMouseOver and not selfGuard:IsMouseOver() and not selfGuard._owner:IsMouseOver() then
+                selfGuard:Hide()
+                return
+            end
+            SyncBagGuardPosition(selfGuard, selfGuard._owner)
+        end)
+
+        self._bagDisenchantGuard = guard
+    end
+
+    guard._owner = owner
+    guard._item = item
+    guard._eval = eval
+    if SyncBagGuardPosition(guard, owner) then
+        guard:Show()
+    end
+end
 
 local function GetDisenchantSpellName()
     if C_Spell and C_Spell.GetSpellName then
@@ -805,9 +1253,22 @@ local function DisenchantAction_PreClick(self)
         return
     end
 
+    if GSI_UI.deWarningModal and GSI_UI.deWarningModal:IsShown() then
+        return
+    end
+
     local currentLink = SafeGetBagItemLink(item.bagID, item.slotID)
     if not currentLink or currentLink ~= item.link then
         return
+    end
+
+    local warn, eval = ShouldWarnBeforeDisenchant(item)
+    if warn then
+        GSI_UI:ShowDisenchantWarningModal(item, eval)
+        return
+    end
+    if _sessionApprovedDE[item.link] then
+        _sessionApprovedDE[item.link] = nil
     end
 
     self._activeCandidate = item
@@ -853,13 +1314,39 @@ deStateFrame:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 deStateFrame:RegisterEvent("LOOT_OPENED")
 deStateFrame:RegisterEvent("LOOT_CLOSED")
 deStateFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+pcall(deStateFrame.RegisterEvent, deStateFrame, "PLAYER_REGEN_DISABLED")
+pcall(deStateFrame.RegisterEvent, deStateFrame, "BAG_UPDATE_DELAYED")
 deStateFrame:SetScript("OnEvent", function(_, event, unit, _, spellID)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         if unit == "player" and spellID == 13262 then
             _lastDEBusyTime = GetTime()
+            if GSI_UI.deWarningModal and GSI_UI.deWarningModal:IsShown() then
+                GSI_UI.deWarningModal:Hide()
+            end
         end
     elseif event == "LOOT_OPENED" or event == "LOOT_CLOSED" then
         _lastDEBusyTime = GetTime()
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        if GSI_UI._bagDisenchantGuard then
+            GSI_UI._bagDisenchantGuard:Hide()
+        end
+        if GSI_UI.deWarningModal then
+            if GSI_UI.deWarningModal.confirmBtn then
+                ClearDEProxyAttributes(GSI_UI.deWarningModal.confirmBtn)
+            end
+            GSI_UI.deWarningModal:Hide()
+        end
+    elseif event == "BAG_UPDATE_DELAYED" then
+        local modal = GSI_UI.deWarningModal
+        if modal and modal:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
+            local cur = SafeGetBagItemLink(modal._bagID, modal._slotID)
+            if not cur or cur ~= modal._itemLink then
+                if modal.confirmBtn then
+                    ClearDEProxyAttributes(modal.confirmBtn)
+                end
+                modal:Hide()
+            end
+        end
     elseif event == "PLAYER_ENTERING_WORLD" then
         C_Timer.After(2.0, function()
             if GSI_UI and GSI_UI.SyncExistingDisenchantMacro then
@@ -952,6 +1439,7 @@ function GSI_UI:PickupDisenchantMacro()
     end
 
     wipe(_sessionSkippedDE)
+    wipe(_sessionApprovedDE)
     local idx = self:EnsureDisenchantMacro()
     if not idx then return end
 
@@ -963,6 +1451,269 @@ function GSI_UI:PickupDisenchantMacro()
     else
         print(string.format(L["|cffff4444[GSI]|r PickupMacro error: %s"], tostring(err)))
     end
+end
+
+local function RefreshCleanUpViews()
+    if GSI_UI.activeTab == "JUNK" and GSI_UI.mainFrame and GSI_UI.mainFrame:IsShown() then
+        local jf = GSI_UI.mainFrame.tabFrames and GSI_UI.mainFrame.tabFrames["JUNK"]
+        if jf and GSI_UI.UpdateJunkList then
+            pcall(GSI_UI.UpdateJunkList, GSI_UI, jf)
+        end
+    end
+    if GSI_UI.merchantOverlay and GSI_UI.merchantOverlay:IsShown() and GSI_UI.UpdateMerchantPanel then
+        pcall(GSI_UI.UpdateMerchantPanel, GSI_UI)
+    end
+end
+
+function GSI_UI:SetDEValueWarning(enabled)
+    local val = (enabled == true or enabled == 1)
+    if not GearSetImproverDB then GearSetImproverDB = {} end
+    GearSetImproverDB.deValueWarning = val
+    if GSI_Config then GSI_Config.DEValueWarning = val end
+    if self.cbDEValueWarning and self.cbDEValueWarning.SetChecked then
+        self.cbDEValueWarning:SetChecked(val)
+    end
+    if self.blizzOptionsPanel and self.blizzOptionsPanel.cbDEValueWarning and self.blizzOptionsPanel.cbDEValueWarning.SetChecked then
+        self.blizzOptionsPanel.cbDEValueWarning:SetChecked(val)
+    end
+    RefreshCleanUpViews()
+end
+
+function GSI_UI:SetDEWarnSoulboundAH(enabled)
+    local val = (enabled == true or enabled == 1)
+    if not GearSetImproverDB then GearSetImproverDB = {} end
+    GearSetImproverDB.deWarnSoulboundAH = val
+    if GSI_Config then GSI_Config.DEWarnSoulboundAH = val end
+    if self.blizzOptionsPanel and self.blizzOptionsPanel.cbDEWarnSoulboundAH and self.blizzOptionsPanel.cbDEWarnSoulboundAH.SetChecked then
+        self.blizzOptionsPanel.cbDEWarnSoulboundAH:SetChecked(val)
+    end
+    RefreshCleanUpViews()
+end
+
+function GSI_UI:ShowDisenchantWarningModal(item, eval)
+    if not item or not eval then return end
+    if InCombatLockdown and InCombatLockdown() then
+        print(string.format(L["|cffff6644[GSI]|r Warning: %s has lower disenchant value than Vendor/AH price!"], item.link or ""))
+        return
+    end
+
+    if not self.deWarningModal then
+        local f = CreateFrame("Frame", "GSI_DEWarningModal", UIParent, _BACKDROP_TEMPLATE)
+        f:SetSize(440, 246)
+        f:SetPoint("CENTER")
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:SetClampedToScreen(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:SetFrameLevel(560)
+        _SkinFrame(f, "dialog", true)
+
+        local topAccent = f:CreateTexture(nil, "OVERLAY")
+        topAccent:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+        topAccent:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
+        topAccent:SetHeight(2)
+        if topAccent.SetColorTexture then
+            topAccent:SetColorTexture(0.96, 0.45, 0.12, 1)
+        else
+            topAccent:SetTexture("Interface\\Buttons\\WHITE8x8")
+            topAccent:SetVertexColor(0.96, 0.45, 0.12, 1)
+        end
+
+        local closeBtn = CreateFrame("Button", nil, f, _BACKDROP_TEMPLATE)
+        closeBtn:SetSize(22, 22)
+        closeBtn:SetPoint("TOPRIGHT", -8, -8)
+        closeBtn:SetText("X")
+        _SkinButton(closeBtn, true)
+        closeBtn:SetScript("OnClick", function()
+            if f.confirmBtn and not (InCombatLockdown and InCombatLockdown()) then
+                ClearDEProxyAttributes(f.confirmBtn)
+            end
+            f:Hide()
+        end)
+
+        local title = GSI_UI:CreateText(f, "TITLE", L["|cffff6644Disenchant Value Warning|r"])
+        title:SetPoint("TOPLEFT", 16, -14)
+        title:SetPoint("RIGHT", closeBtn, "LEFT", -8, 0)
+        if title.SetWordWrap then title:SetWordWrap(false) end
+
+        local itemRow = CreateFrame("Frame", nil, f)
+        itemRow:SetPoint("TOPLEFT", 16, -42)
+        itemRow:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+        itemRow:SetHeight(32)
+        itemRow:EnableMouse(true)
+        itemRow:SetScript("OnEnter", function(selfRow)
+            if f._itemLink then
+                GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
+                GameTooltip:SetHyperlink(f._itemLink)
+                GameTooltip:Show()
+            end
+        end)
+        itemRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+        local icon = itemRow:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(28, 28)
+        icon:SetPoint("LEFT", 0, 0)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        f._icon = icon
+
+        local itemText = GSI_UI:CreateText(itemRow, "CARD_TITLE", "")
+        itemText:SetPoint("LEFT", icon, "RIGHT", 10, 0)
+        itemText:SetPoint("RIGHT", itemRow, "RIGHT", 0, 0)
+        itemText:SetJustifyH("LEFT")
+        if itemText.SetWordWrap then itemText:SetWordWrap(false) end
+        f._itemText = itemText
+
+        local desc = GSI_UI:CreateText(f, "BODY", L["Disenchanting this item yields less value than selling it:"])
+        desc:SetPoint("TOPLEFT", itemRow, "BOTTOMLEFT", 0, -8)
+        desc:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+        desc:SetJustifyH("LEFT")
+        if desc.SetWordWrap then desc:SetWordWrap(true) end
+
+        local box = CreateFrame("Frame", nil, f, _BACKDROP_TEMPLATE)
+        box:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -8)
+        box:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+        box:SetHeight(76)
+        _SkinFrame(box, "well")
+
+        local function MakePriceRow(yOff, labelText)
+            local lbl = GSI_UI:CreateText(box, "SMALL", labelText)
+            lbl:SetPoint("TOPLEFT", box, "TOPLEFT", 12, yOff)
+            lbl:SetJustifyH("LEFT")
+            local val = GSI_UI:CreateText(box, "BODY", "")
+            val:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, yOff + 1)
+            val:SetJustifyH("RIGHT")
+            return lbl, val
+        end
+
+        _, f._deValText = MakePriceRow(-10, L["Expected Disenchant Value:"])
+        _, f._vendorValText = MakePriceRow(-32, L["Vendor Sell Price:"])
+        _, f._ahValText = MakePriceRow(-54, L["Auction House Price:"])
+
+        local deTemplates = "SecureActionButtonTemplate"
+        if _BACKDROP_TEMPLATE then deTemplates = deTemplates .. ", " .. _BACKDROP_TEMPLATE end
+        local confirmBtn = CreateFrame("Button", "GSI_DEWarningConfirmBtn", f, deTemplates)
+        confirmBtn:SetSize(150, 26)
+        confirmBtn:SetPoint("BOTTOMLEFT", 16, 14)
+        confirmBtn:SetText(L["Disenchant Anyway"])
+        _SkinButton(confirmBtn, true)
+        confirmBtn:RegisterForClicks("AnyUp")
+        confirmBtn:SetAttribute("useOnKeyDown", false)
+        confirmBtn:SetScript("PreClick", function(selfBtn)
+            if InCombatLockdown and InCombatLockdown() then return end
+            ClearDEProxyAttributes(selfBtn)
+            if not f._itemLink or f._bagID == nil or f._slotID == nil then return end
+            local cur = SafeGetBagItemLink(f._bagID, f._slotID)
+            if not cur or cur ~= f._itemLink then return end
+            _sessionApprovedDE[f._itemLink] = true
+            SetDEProxyTarget(selfBtn, f._bagID, f._slotID)
+        end)
+        confirmBtn:SetScript("PostClick", function(selfBtn)
+            if not (InCombatLockdown and InCombatLockdown()) then
+                ClearDEProxyAttributes(selfBtn)
+                f:Hide()
+            end
+            if SpellIsTargeting and SpellIsTargeting() then
+                if SpellStopTargeting then SpellStopTargeting() end
+                if f._itemLink then
+                    _sessionSkippedDE[f._itemLink] = true
+                    print(string.format(L["|cffff4444[GSI]|r Could not disenchant %s (skill too low or not disenchantable) — skipping for this session."], f._itemLink))
+                end
+            end
+        end)
+        f.confirmBtn = confirmBtn
+
+        local skipBtn = CreateFrame("Button", nil, f, _BACKDROP_TEMPLATE)
+        skipBtn:SetSize(115, 26)
+        skipBtn:SetPoint("LEFT", confirmBtn, "RIGHT", 8, 0)
+        skipBtn:SetText(L["Skip Item"])
+        _SkinButton(skipBtn, false)
+        skipBtn:SetScript("OnClick", function()
+            if f._itemLink then
+                _sessionSkippedDE[f._itemLink] = true
+                print(string.format(L["|cffffcc00[GSI]|r Skipped %s for disenchanting this session."], f._itemLink))
+            end
+            if f.confirmBtn and not (InCombatLockdown and InCombatLockdown()) then
+                ClearDEProxyAttributes(f.confirmBtn)
+            end
+            f:Hide()
+            RefreshCleanUpViews()
+        end)
+
+        local lockBtn = CreateFrame("Button", nil, f, _BACKDROP_TEMPLATE)
+        lockBtn:SetSize(125, 26)
+        lockBtn:SetPoint("BOTTOMRIGHT", -16, 14)
+        lockBtn:SetText(L["Lock Item"])
+        _SkinButton(lockBtn, false)
+        lockBtn:SetScript("OnClick", function()
+            if f._itemLink then
+                local itemID = tonumber(f._itemLink:match("item:(%d+)"))
+                if itemID then
+                    GearSetImproverDB = GearSetImproverDB or {}
+                    GearSetImproverDB.lockedCleanUpItems = GearSetImproverDB.lockedCleanUpItems or {}
+                    local itemName = GetItemInfo(f._itemLink) or f._itemLink
+                    GearSetImproverDB.lockedCleanUpItems[itemID] = itemName
+                    print(string.format(L["|cffffcc00[GSI]|r %s locked. Excluded from clean-up list."], f._itemLink))
+                end
+            end
+            if f.confirmBtn and not (InCombatLockdown and InCombatLockdown()) then
+                ClearDEProxyAttributes(f.confirmBtn)
+            end
+            f:Hide()
+            RefreshCleanUpViews()
+        end)
+
+        self.deWarningModal = f
+    end
+
+    local f = self.deWarningModal
+    f._itemLink = item.link
+    f._bagID = item.bagID
+    f._slotID = item.slotID
+
+    f._icon:SetTexture(GetItemIcon(item.link))
+    if self.SkinItemIcon then
+        self:SkinItemIcon(f._icon, f, item.quality)
+    end
+    f._itemText:SetText((self.ResolveItemDisplayText and self:ResolveItemDisplayText(item.link, nil, item.bagID, item.slotID)) or item.link)
+
+    local deStr = FormatCopperMoney(eval.deValue)
+    f._deValText:SetText("|cffff5555" .. deStr .. "|r")
+
+    if eval.vendorPrice and eval.vendorPrice > 0 then
+        local vStr = FormatCopperMoney(eval.vendorPrice)
+        if eval.warnVendor and eval.deValue then
+            local diffStr = FormatCopperMoney(eval.vendorPrice - eval.deValue)
+            f._vendorValText:SetText(string.format("|cff40ff9e%s|r |cff88ff88(+%s)|r", vStr, diffStr))
+        else
+            f._vendorValText:SetText("|cffaaaaaa" .. vStr .. "|r")
+        end
+    else
+        f._vendorValText:SetText("|cff666666---|r")
+    end
+
+    if eval.effectiveAhPrice and eval.effectiveAhPrice > 0 then
+        local aStr = FormatCopperMoney(eval.effectiveAhPrice)
+        if eval.warnAH and eval.deValue then
+            local diffStr = FormatCopperMoney(eval.effectiveAhPrice - eval.deValue)
+            f._ahValText:SetText(string.format("|cff40ff9e%s|r |cff88ff88(+%s)|r", aStr, diffStr))
+        else
+            f._ahValText:SetText("|cffaaaaaa" .. aStr .. "|r")
+        end
+    elseif eval.isBound and eval.rawAhPrice and eval.rawAhPrice > 0 then
+        f._ahValText:SetText(string.format(L["%s |cff888888(Soulbound)|r"], FormatCopperMoney(eval.rawAhPrice)))
+    else
+        f._ahValText:SetText(L["|cff888888No AH data|r"])
+    end
+
+    SetDEProxyTarget(f.confirmBtn, item.bagID, item.slotID)
+    pcall(PlaySound, 847)
+    print(string.format(L["|cffff6644[GSI]|r Disenchanting %s (%s) yields less than selling (%s). Confirm in the popup."],
+        item.link, deStr, FormatCopperMoney(eval.bestAltValue)))
+    f:Show()
+    if f.Raise then f:Raise() end
 end
 
 function GSI_UI:OpenLockedCleanUpDialog(parent)
@@ -1487,17 +2238,58 @@ function GSI_UI:UpdateJunkList(parent)
             local deTemplates = "SecureActionButtonTemplate"
             if _BACKDROP_TEMPLATE then deTemplates = deTemplates .. ", " .. _BACKDROP_TEMPLATE end
             local deBtn = CreateFrame("Button", nil, row, deTemplates)
-            deBtn:SetSize(78, 20)
+            deBtn:SetSize(92, 20)
             deBtn:SetPoint("RIGHT", lockBtn, "LEFT", -6, 0)
             deBtn:SetFrameLevel(row:GetFrameLevel() + 5)
             deBtn:SetText(L["Disenchant"])
             deBtn:RegisterForClicks("AnyUp")
             deBtn:SetAttribute("useOnKeyDown", false)
             _SkinButton(deBtn)
+            deBtn:SetScript("PreClick", function(selfBtn)
+                if InCombatLockdown and InCombatLockdown() then return end
+                ClearDEProxyAttributes(selfBtn)
+                local target = selfBtn._targetItem
+                if not target or not target.link then return end
+                local cur = SafeGetBagItemLink(target.bagID, target.slotID)
+                if not cur or cur ~= target.link then return end
+                local warn, eval = ShouldWarnBeforeDisenchant(target)
+                if warn then
+                    GSI_UI:ShowDisenchantWarningModal(target, eval)
+                    return
+                end
+                if _sessionApprovedDE[target.link] then
+                    _sessionApprovedDE[target.link] = nil
+                end
+                SetDEProxyTarget(selfBtn, target.bagID, target.slotID)
+            end)
+            deBtn:SetScript("PostClick", function(selfBtn)
+                if not (InCombatLockdown and InCombatLockdown()) then
+                    ClearDEProxyAttributes(selfBtn)
+                end
+                if SpellIsTargeting and SpellIsTargeting() then
+                    if SpellStopTargeting then SpellStopTargeting() end
+                    local target = selfBtn._targetItem
+                    if target and target.link then
+                        _sessionSkippedDE[target.link] = true
+                        print(string.format(L["|cffff4444[GSI]|r Could not disenchant %s (skill too low or not disenchantable) — skipping for this session."], target.link))
+                    end
+                end
+            end)
             deBtn:HookScript("OnEnter", function()
                 if row._currentItemLink then
                     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
                     GameTooltip:SetHyperlink(row._currentItemLink)
+                    if row._deWarn and row._deEval then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine(L["|cffff6644Warning: Disenchanting loses value!|r"], 1, 0.4, 0.25)
+                        GameTooltip:AddDoubleLine(L["Expected DE:"], FormatCopperMoney(row._deEval.deValue), 0.9, 0.9, 0.9, 1, 0.33, 0.33)
+                        if row._deEval.warnVendor then
+                            GameTooltip:AddDoubleLine(L["Vendor Price:"], FormatCopperMoney(row._deEval.vendorPrice), 0.9, 0.9, 0.9, 0.25, 1, 0.62)
+                        end
+                        if row._deEval.warnAH and row._deEval.effectiveAhPrice then
+                            GameTooltip:AddDoubleLine(L["AH Price:"], FormatCopperMoney(row._deEval.effectiveAhPrice), 0.9, 0.9, 0.9, 0.25, 1, 0.62)
+                        end
+                    end
                     GameTooltip:Show()
                 end
             end)
@@ -1506,7 +2298,7 @@ function GSI_UI:UpdateJunkList(parent)
 
             row._link = GSI_UI:CreateText(row, "CARD_TITLE", "")
             row._link:SetPoint("LEFT", row._icon, "RIGHT", 8, 0)
-            row._link:SetPoint("RIGHT", row, "RIGHT", -142, 0)
+            row._link:SetPoint("RIGHT", row, "RIGHT", -164, 0)
             row._link:SetJustifyH("LEFT")
             row._link:SetWordWrap(false)
 
@@ -1575,23 +2367,26 @@ function GSI_UI:UpdateJunkList(parent)
                 end)
             end)
         elseif hasSpell and item.quality and item.quality >= 2 then
+            local warn, eval = ShouldWarnBeforeDisenchant(item)
+            row._deWarn = warn
+            row._deEval = eval
+            row._deBtn._targetItem = item
             row._sellBtn:Hide()
             row._deBtn:Show()
             row._deBtn:Enable()
-            row._deBtn:SetText(L["Disenchant"])
-            row._deBtn:SetAttribute("type", "spell")
-            row._deBtn:SetAttribute("type1", "spell")
-            row._deBtn:SetAttribute("*type1", "spell")
-            row._deBtn:SetAttribute("spell", 13262)
-            row._deBtn:SetAttribute("spell1", 13262)
-            row._deBtn:SetAttribute("*spell1", 13262)
-            row._deBtn:SetAttribute("target-bag", bagID)
-            row._deBtn:SetAttribute("target-bag1", bagID)
-            row._deBtn:SetAttribute("*target-bag1", bagID)
-            row._deBtn:SetAttribute("target-slot", slotID)
-            row._deBtn:SetAttribute("target-slot1", slotID)
-            row._deBtn:SetAttribute("*target-slot1", slotID)
+            if warn then
+                row._deBtn:SetText(L["! Disenchant"])
+                _SkinButton(row._deBtn, true)
+                ClearDEProxyAttributes(row._deBtn)
+            else
+                row._deBtn:SetText(L["Disenchant"])
+                _SkinButton(row._deBtn, false)
+                SetDEProxyTarget(row._deBtn, bagID, slotID)
+            end
         else
+            row._deWarn = false
+            row._deEval = nil
+            row._deBtn._targetItem = nil
             row._deBtn:Hide()
             row._sellBtn:Show()
             row._sellBtn:SetText("---")

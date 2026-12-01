@@ -236,6 +236,33 @@ function GSI_UI:DrawSettings(parent)
     cbMerchantOverlay:SetScript("OnLeave", function() GameTooltip:Hide() end)
     GSI_UI.cbMerchantOverlay = cbMerchantOverlay
 
+    local cbDEValueWarning = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
+    cbDEValueWarning:SetPoint("TOPLEFT", cbMerchantOverlay, "BOTTOMLEFT", 0, -6)
+    if self.SkinCheckbox then self:SkinCheckbox(cbDEValueWarning) end
+    cbDEValueWarning.text = self:CreateText(cbDEValueWarning, "BODY", L["Warn before disenchanting if DE value is below Vendor or AH price"])
+    cbDEValueWarning.text:SetPoint("LEFT", cbDEValueWarning, "RIGHT", 6, 0)
+    cbDEValueWarning.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
+    cbDEValueWarning.text:SetJustifyH("LEFT")
+    if cbDEValueWarning.text.SetWordWrap then cbDEValueWarning.text:SetWordWrap(true) end
+    cbDEValueWarning:SetChecked(not (GearSetImproverDB and GearSetImproverDB.deValueWarning == false))
+    cbDEValueWarning:SetScript("OnClick", function(selfBtn)
+        local val = selfBtn:GetChecked() and true or false
+        if GSI_UI.SetDEValueWarning then
+            GSI_UI:SetDEValueWarning(val)
+        else
+            if not GearSetImproverDB then GearSetImproverDB = {} end
+            GearSetImproverDB.deValueWarning = val
+        end
+    end)
+    cbDEValueWarning:SetScript("OnEnter", function(selfBtn)
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["Disenchant Value Warning"], 1, 0.82, 0)
+        GameTooltip:AddLine(L["Uses Simple Disenchant Tooltip (plus TSM/Auctionizer/Auctionator) to warn before disenchanting if the expected material value is lower than Vendor or Auction House price."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    cbDEValueWarning:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    GSI_UI.cbDEValueWarning = cbDEValueWarning
+
     -- Specs, Equipment Sets & Weights: one card per spec holds everything
     -- tied to it: the tooltip lines scored against the gear you wear (the
     -- "orientations"), the spec's Equipment Sets with the weights each one
@@ -248,7 +275,7 @@ function GSI_UI:DrawSettings(parent)
     local UpdateSettingsLayoutAndSync
 
     local setHeader = self:CreateText(scrollChild, "CARD_TITLE", L["Specs, Equipment Sets & Weights"])
-    setHeader:SetPoint("TOPLEFT", cbMerchantOverlay, "BOTTOMLEFT", 0, -20)
+    setHeader:SetPoint("TOPLEFT", cbDEValueWarning, "BOTTOMLEFT", 0, -20)
     setHeader:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
     if setHeader.SetWordWrap then setHeader:SetWordWrap(true) end
 
@@ -791,6 +818,7 @@ function GSI_UI:DrawSettings(parent)
 
         cbDisableChat:SetChecked(GearSetImproverDB and GearSetImproverDB.disableChatOutput == true)
         cbMerchantOverlay:SetChecked(not (GearSetImproverDB and GearSetImproverDB.merchantOverlayEnabled == false))
+        cbDEValueWarning:SetChecked(not (GearSetImproverDB and GearSetImproverDB.deValueWarning == false))
         for _, cb in ipairs(profileCheckboxes) do
             local checked = false
             if GearSetImproverDB and GearSetImproverDB.tooltipProfiles and GearSetImproverDB.tooltipProfiles[playerClass] then

@@ -1,16 +1,22 @@
 ## Interface: 11508, 16001
 ## Title: GearSetImprover |cff00ff00Forever|r
 ## Notes: Stat-Weight Engine, Best-in-Bag Optimizer, Upgrade Toast, Macro Manager & Clean-up for WoW: Forever 1.60.1
+## Notes-deDE: Attribut-Gewichtungen, Beste-verfügbare-Optimierer, Upgrade-Hinweise, Makro-Manager & Aufräumen für WoW: Forever 1.60.1
 ## Notes-ruRU: Веса характеристик, лучшее в сумках, уведомления об улучшениях, макросы и очистка для WoW: Forever 1.60.1
 ## Author: GSI Team
-## Version: 1.5.1
+## Version: 1.5.4
 ## X-Curse-Project-ID: 1711424
 ## SavedVariables: GearSetImproverDB, GearSetImproverLog
 ## IconTexture: Interface\AddOns\GearSetImprover\Textures\icon.png
 ## AddonCompartmentFunc: GearSetImprover_OnAddonCompartmentClick
-## OptionalDeps: Ace3, EllesmereUI
+## OptionalDeps: Ace3, EllesmereUI, simple-disenchant-tooltip, Blackthornes_TS, TradeSkillMaster, Auctionizer, Auctionator
 
 Locales\Locales.lua
+Locales\deDE\Macros.lua
+Locales\deDE\Settings.lua
+Locales\deDE\Window.lua
+Locales\deDE\Bags.lua
+Locales\deDE\Scores.lua
 Locales\ruRU\Macros.lua
 Locales\ruRU\Settings.lua
 Locales\ruRU\Window.lua
