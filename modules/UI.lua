@@ -727,7 +727,6 @@ local TAB_DEFINITIONS = {
     { id = "WEIGHTS",  label = L["Stat Weights"], sub = L["Scaling & Pawn Values"], icon = "Interface\\Icons\\Spell_Holy_MindVision" },
     { id = "MACROS",   label = L["Macros & Sets"],sub = L["1-Click Equip & Sync"],  icon = "Interface\\Icons\\Trade_Engineering" },
     { id = "JUNK",     label = L["Clean-up"],     sub = L["Outdated & Disenchant"], icon = "Interface\\Icons\\INV_Enchant_Disenchant" },
-    { id = "SETTINGS", label = L["Settings"],     sub = L["Addon Configuration"],   icon = "Interface\\Icons\\INV_Misc_Gear_01" },
 }
 
 local tabButtons = {}
@@ -890,7 +889,7 @@ function GSI_UI:RefreshPanel(forceUpdate)
         frame:Hide()
     end
 
-    local validTabs = { OVERVIEW = true, GEAR = true, BIB = true, RECS = true, WEIGHTS = true, MACROS = true, JUNK = true, SETTINGS = true, DEBUG = true }
+    local validTabs = { OVERVIEW = true, GEAR = true, BIB = true, RECS = true, WEIGHTS = true, MACROS = true, JUNK = true, DEBUG = true }
     if not validTabs[GSI_UI.activeTab] then
         GSI_UI.activeTab = "OVERVIEW"
     end
@@ -911,7 +910,6 @@ function GSI_UI:RefreshPanel(forceUpdate)
             if self.DrawJunk then
                 self:DrawJunk(frame)
             end
-        elseif active == "SETTINGS" then self:DrawSettings(frame)
         elseif active == "CREDITS" then
             if self.DrawCredits then
                 self:DrawCredits(frame)

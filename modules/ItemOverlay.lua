@@ -71,6 +71,13 @@ M.OPTIONS = {
     { key = "showDowngrades", type = "toggle", default = false,
       label = L["Mark worse gear too"],
       tip = L["A downward arrow or a negative number on gear worse than what you wear."] },
+    { key = "arrowTiers", type = "toggle", default = true,
+      label = L["More arrows for bigger differences"],
+      tip = L["One, two or three arrows by the difference in percent of what you wear. Gear for an empty slot gets three."] },
+    { key = "tier2", type = "slider", default = 5, min = 1, max = 50, step = 1,
+      label = L["Two arrows from (%)"] },
+    { key = "tier3", type = "slider", default = 15, min = 1, max = 100, step = 1,
+      label = L["Three arrows from (%)"] },
 
     { header = L["LOOK"], preview = true }, -- the EllesmereUI page shows the sample icons here
     { key = "arrowStyle", type = "select", default = "classic", label = L["Arrow"],
@@ -211,7 +218,19 @@ local function Rate(link)
     return nil
 end
 
--- The mark for a rating: "up", "down" or nil, and the number's text
+-- How many arrows a difference earns: 1, 2 or 3 by its size in percent of what you wear (tier2 / tier3);
+-- filling an empty slot earns 3. With arrowTiers off, always 1.
+local function Tier(r)
+    if not M:Get("arrowTiers") then return 1 end
+    if not r.base or r.base <= 0 then return 3 end
+    local pct = math.abs(r.delta) / r.base * 100
+    local t2 = tonumber(M:Get("tier2")) or 5
+    local t3 = math.max(tonumber(M:Get("tier3")) or 15, t2)
+    if pct >= t3 then return 3 elseif pct >= t2 then return 2 end
+    return 1
+end
+
+-- The mark for a rating: "up", "down" or nil, the number's text and the number of arrows
 local function Mark(r)
     if not r then return nil end
     local minDelta = tonumber(M:Get("minDelta")) or 0
@@ -236,7 +255,7 @@ local function Mark(r)
         local a = math.abs(r.delta)
         text = (a >= 10) and string.format("%+.0f", r.delta) or string.format("%+.1f", r.delta)
     end
-    return dir, text
+    return dir, text, Tier(r)
 end
 M.Mark = Mark
 
@@ -248,29 +267,56 @@ local function ColorOf(key)
     return M.COLORS[M:Get(key)] or M.COLORS.green
 end
 
+local MAX_ARROWS = 3
+local ARROW_STEP = 0.6 -- each further arrow sits this part of the arrow size beside the one before
+
+-- The arrows of a mark: o.arrow and two more beside it, toward the icon's middle (leftward when the mark
+-- sits on the right). Works on any mark frame, Baganator's corners included.
+local function LayArrows(o, size, leftward)
+    o.arrows = o.arrows or { o.arrow }
+    o.leftward = leftward and true or false
+    o.arrow:SetSize(size, size)
+    for i = 2, MAX_ARROWS do
+        local a = o.arrows[i]
+        if not a then
+            a = o:CreateTexture(nil, "OVERLAY", nil, 6 + i - 1)
+            a:Hide()
+            o.arrows[i] = a
+        end
+        a:SetSize(size, size)
+        a:ClearAllPoints()
+        local step = math.floor(size * ARROW_STEP + 0.5)
+        a:SetPoint("CENTER", o.arrows[i - 1], "CENTER", leftward and -step or step, 0)
+    end
+end
+
+-- In "both", the number goes beside the last arrow shown
+local function PlaceText(o, last)
+    o.text:ClearAllPoints()
+    if o.leftward then
+        o.text:SetPoint("RIGHT", last, "LEFT", 1, 0)
+    else
+        o.text:SetPoint("LEFT", last, "RIGHT", -1, 0)
+    end
+end
+
 local function LookOverlay(o)
     local style = M:Get("style")
     local size = tonumber(M:Get("arrowSize")) or 16
     local fontSize = tonumber(M:Get("fontSize")) or 12
     local anchor = M:Get("anchor") or "TOPLEFT"
     local x, y = tonumber(M:Get("offsetX")) or 0, tonumber(M:Get("offsetY")) or 0
-    o.arrow:SetSize(size, size)
     o.text:SetFont((GSI_UI and GSI_UI.FONT_PATH) or STANDARD_TEXT_FONT, fontSize, "OUTLINE")
     o.arrow:ClearAllPoints()
-    o.text:ClearAllPoints()
     -- inside the icon, 2 px from its edge
     local ix = (anchor:find("LEFT") and 2) or (anchor:find("RIGHT") and -2) or 0
     local iy = (anchor:find("TOP") and -2) or (anchor:find("BOTTOM") and 2) or 0
+    o.arrow:SetPoint(anchor, o, anchor, ix + x, iy + y)
+    LayArrows(o, size, anchor:find("RIGHT") ~= nil)
     if style == "both" then
-        o.arrow:SetPoint(anchor, o, anchor, ix + x, iy + y)
-        -- the number beside the arrow, toward the icon's middle
-        if anchor:find("RIGHT") then
-            o.text:SetPoint("RIGHT", o.arrow, "LEFT", 1, 0)
-        else
-            o.text:SetPoint("LEFT", o.arrow, "RIGHT", -1, 0)
-        end
+        PlaceText(o, o.arrow)
     else
-        o.arrow:SetPoint(anchor, o, anchor, ix + x, iy + y)
+        o.text:ClearAllPoints()
         o.text:SetPoint(anchor, o, anchor, ix + x, iy + y)
     end
     o.styleShown = style
@@ -294,25 +340,31 @@ local function GetOverlay(button)
     return o
 end
 
--- Draws dir ("up"/"down"/nil) and text on an overlay frame
-local function Paint(o, dir, text)
+-- Draws dir ("up"/"down"/nil), text and tier (1-3 arrows) on an overlay frame
+local function Paint(o, dir, text, tier)
     if not dir then o:Hide(); return end
+    if not o.arrows then LayArrows(o, o.arrow:GetWidth() > 0 and o.arrow:GetWidth() or 16, false) end
     local style = M:Get("style")
     local col = ColorOf(dir == "up" and "upColor" or "downColor")
-    if style ~= "number" then
-        if M:Get("arrowStyle") == "tinted" then
-            o.arrow:SetTexture(ARROW_TINTED)
-            o.arrow:SetVertexColor(col[1], col[2], col[3])
-            if dir == "up" then o.arrow:SetTexCoord(0, 1, 0, 1) else o.arrow:SetTexCoord(0, 1, 1, 0) end
+    local n = (style ~= "number") and math.max(1, math.min(MAX_ARROWS, tier or 1)) or 0
+    local tinted = M:Get("arrowStyle") == "tinted"
+    for i, a in ipairs(o.arrows) do
+        if i <= n then
+            if tinted then
+                a:SetTexture(ARROW_TINTED)
+                a:SetVertexColor(col[1], col[2], col[3])
+                if dir == "up" then a:SetTexCoord(0, 1, 0, 1) else a:SetTexCoord(0, 1, 1, 0) end
+            else
+                a:SetTexture(dir == "up" and ARROW_UP or ARROW_DOWN)
+                a:SetVertexColor(1, 1, 1)
+                a:SetTexCoord(0, 1, 0, 1)
+            end
+            a:Show()
         else
-            o.arrow:SetTexture(dir == "up" and ARROW_UP or ARROW_DOWN)
-            o.arrow:SetVertexColor(1, 1, 1)
-            o.arrow:SetTexCoord(0, 1, 0, 1)
+            a:Hide()
         end
-        o.arrow:Show()
-    else
-        o.arrow:Hide()
     end
+    if style == "both" and n > 0 then PlaceText(o, o.arrows[n]) end
     if style ~= "arrow" and text then
         o.text:SetText(text)
         o.text:SetTextColor(col[1], col[2], col[3])
@@ -330,9 +382,9 @@ local function ShowFor(button, link)
         if button.GSIRatingOverlay then button.GSIRatingOverlay:Hide() end
         return
     end
-    local dir, text = Mark(Rate(link))
+    local dir, text, tier = Mark(Rate(link))
     if not dir and not button.GSIRatingOverlay then return end
-    Paint(GetOverlay(button), dir, text)
+    Paint(GetOverlay(button), dir, text, tier)
 end
 
 local function HideOn(button)
@@ -518,8 +570,8 @@ PaintEUI = function(btn, link, bag)
     local on = link and M:Get("enabled") and M:Get("euiBags")
         and not (GearSetImproverDB and GearSetImproverDB.enabled == false)
     if on and IsBankBag(bag) and not M:Get("bank") then on = false end
-    local dir, text
-    if on then dir, text = Mark(Rate(link)) end
+    local dir, text, tier
+    if on then dir, text, tier = Mark(Rate(link)) end
     if not dir then
         if o then o:Hide() end
         return
@@ -537,7 +589,7 @@ PaintEUI = function(btn, link, bag)
         M.overlays = M.overlays or {}
         M.overlays[#M.overlays + 1] = o
     end
-    Paint(o, dir, text)
+    Paint(o, dir, text, tier)
 end
 
 local function RegisterEllesmereBags()
@@ -584,9 +636,9 @@ local function RegisterBaganator()
             if not link then return false end
             local r = Rate(link)
             if r == nil then return nil end -- still being rated: Baganator asks again later
-            local dir, text = Mark(r)
+            local dir, text, tier = Mark(r)
             if not dir then return false end
-            Paint(corner, dir, text)
+            Paint(corner, dir, text, tier)
             return true
         end,
         function(itemButton)
@@ -599,11 +651,15 @@ local function RegisterBaganator()
             o.text:SetShadowColor(0, 0, 0, 1)
             local function Look()
                 local size = tonumber(M:Get("arrowSize")) or 16
-                o.arrow:SetSize(size, size)
+                LayArrows(o, size, false)
                 o.text:SetFont((GSI_UI and GSI_UI.FONT_PATH) or STANDARD_TEXT_FONT, tonumber(M:Get("fontSize")) or 12, "OUTLINE")
-                o.text:ClearAllPoints()
-                if M:Get("style") == "both" then o.text:SetPoint("LEFT", o.arrow, "RIGHT", -1, 0) else o.text:SetPoint("LEFT") end
-                o:SetSize(size + 24, math.max(size, 14))
+                if M:Get("style") == "both" then
+                    PlaceText(o, o.arrow) -- Paint moves it beside the last arrow shown
+                else
+                    o.text:ClearAllPoints()
+                    o.text:SetPoint("LEFT")
+                end
+                o:SetSize(size + 2 * math.floor(size * ARROW_STEP + 0.5) + 24, math.max(size, 14))
             end
             Look()
             o.Look = Look
@@ -713,10 +769,10 @@ local function LabelFor(opt, value)
     return tostring(value)
 end
 
--- Two sample icons with the current look: an upgrade and a downgrade
+-- Sample icons with the current look: upgrades worth one, two and three arrows, and a downgrade
 local function BuildPreview(parent)
     local p = CreateFrame("Frame", nil, parent)
-    p:SetSize(140, 46)
+    p:SetSize(190, 46)
     local function Icon(x, texture)
         local b = CreateFrame("Frame", nil, p)
         b:SetSize(37, 37)
@@ -726,18 +782,31 @@ local function BuildPreview(parent)
         b.icon:SetTexture(texture)
         return b
     end
-    local up = Icon(0, "Interface\\Icons\\INV_Chest_Plate06")
-    local down = Icon(48, "Interface\\Icons\\INV_Helmet_03")
+    local icons = {
+        Icon(0, "Interface\\Icons\\INV_Boots_05"),
+        Icon(48, "Interface\\Icons\\INV_Chest_Plate06"),
+        Icon(96, "Interface\\Icons\\INV_Sword_04"),
+        Icon(144, "Interface\\Icons\\INV_Helmet_03"),
+    }
     function p:Update()
         local on = M:Get("enabled")
-        local d1, t1 = Mark({ delta = 12.4, base = 150, score = 162.4 })
-        local o1 = GetOverlay(up)
-        LookOverlay(o1)
-        Paint(o1, on and d1 or nil, t1)
-        local d2, t2 = Mark({ delta = -6.3, base = 140, score = 133.7 })
-        local o2 = GetOverlay(down)
-        LookOverlay(o2)
-        Paint(o2, on and d2 or nil, t2)
+        -- differences picked from the current steps, so the samples show 1, 2 and 3 arrows
+        local t2 = tonumber(M:Get("tier2")) or 5
+        local t3 = math.max(tonumber(M:Get("tier3")) or 15, t2)
+        local base = 150
+        local samples = {
+            { delta = base * math.max(t2 / 2, 0.5) / 100 },
+            { delta = base * (t2 + t3) / 200 },
+            { delta = base * (t3 + 5) / 100 },
+            { delta = -base * math.max(t2 / 2, 0.5) / 100 },
+        }
+        for i, s in ipairs(samples) do
+            s.base, s.score = base, base + s.delta
+            local dir, text, tier = Mark(s)
+            local o = GetOverlay(icons[i])
+            LookOverlay(o)
+            Paint(o, on and dir or nil, text, tier)
+        end
     end
     return p
 end

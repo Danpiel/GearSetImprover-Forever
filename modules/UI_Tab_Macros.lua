@@ -55,9 +55,29 @@ function GSI_UI:DrawMacros(parent)
         GSI_UI:UpdateMacros(parent)
     end)
 
+    -- The Clean-up disenchant macro (shown to disenchanters)
+    local deMacroBtn = CreateFrame("Button", nil, parent, BACKDROP_TEMPLATE)
+    deMacroBtn:SetSize(145, 24)
+    deMacroBtn:SetPoint("RIGHT", createAllBtn, "LEFT", -6, 0)
+    deMacroBtn:SetText(L["Pickup DE Macro"])
+    SkinButton(deMacroBtn, nil, false)
+    deMacroBtn:RegisterForDrag("LeftButton")
+    local function PickupDE() if GSI_UI.PickupDisenchantMacro then GSI_UI:PickupDisenchantMacro() end end
+    deMacroBtn:SetScript("OnDragStart", PickupDE)
+    deMacroBtn:SetScript("OnClick", PickupDE)
+    deMacroBtn:SetScript("OnEnter", function(selfBtn)
+        GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
+        GameTooltip:AddLine(L["|cffffcc00Disenchant Clean-up Macro|r"], 1, 1, 1)
+        GameTooltip:AddLine(L["Click or drag to place a macro ('GSI: DE Clean') on your Action Bar that disenchants obsolete gear items from the Clean-up list one by one."], 0.9, 0.9, 0.9, true)
+        GameTooltip:AddLine(L["|cff00ff00Click / Drag:|r Attach macro to cursor"], 0, 1, 0)
+        GameTooltip:Show()
+    end)
+    deMacroBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    parent.deMacroBtn = deMacroBtn
+
     local title = self:CreateText(parent, "TITLE", L["Best Available - Macro Manager"])
     title:SetPoint("TOPLEFT", 15, -15)
-    title:SetPoint("TOPRIGHT", createAllBtn, "TOPLEFT", -12, 1)
+    title:SetPoint("TOPRIGHT", deMacroBtn, "TOPLEFT", -12, 1)
     title:SetJustifyH("LEFT")
     title:SetWordWrap(false)
 
@@ -86,6 +106,19 @@ function GSI_UI:DrawMacros(parent)
     scroll:SetScrollChild(child)
     parent.scrollChild = child
     parent.rows = {}
+
+    -- Spec cards (UI_SpecCards.lua) under the macro cards; UpdateMacros places them
+    if self.DrawSpecCards then
+        parent.specCards = self:DrawSpecCards(child, parent, function() GSI_UI:FitMacrosHeight(parent) end)
+    end
+end
+
+-- The scroll height: the macro cards, then the spec cards
+function GSI_UI:FitMacrosHeight(parent)
+    if not parent or not parent.scrollChild then return end
+    local h = (parent.macrosHeight or 0) + 10
+    if parent.specCards then h = h + 20 + parent.specCards:Height() + 16 end
+    parent.scrollChild:SetHeight(math.max(h, 10))
 end
 
 function GSI_UI:UpdateMacros(parent)
@@ -312,7 +345,18 @@ function GSI_UI:UpdateMacros(parent)
         yOff = yOff + 50
     end
 
-    parent.scrollChild:SetHeight(math.max(yOff + 10, 10))
+    parent.macrosHeight = yOff
+    if parent.deMacroBtn then
+        parent.deMacroBtn:SetShown((GSI_UI.HasDisenchantSpell and GSI_UI:HasDisenchantSpell()) and true or false)
+    end
+    local cards = parent.specCards
+    if cards then
+        cards.top:ClearAllPoints()
+        cards.top:SetPoint("TOPLEFT", parent.scrollChild, "TOPLEFT", 6, -(yOff + 20))
+        cards.top:SetPoint("RIGHT", parent.scrollChild, "RIGHT", -16, 0)
+        cards:Refresh() -- fits the height when done
+    end
+    self:FitMacrosHeight(parent)
 end
 
 -- ===============================================================

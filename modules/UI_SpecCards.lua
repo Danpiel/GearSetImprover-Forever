@@ -1,24 +1,21 @@
 -- ============================================================
--- GearSetImprover -- UI_Tab_Settings.lua (WoW Forever)
+-- GearSetImprover -- UI_SpecCards.lua (WoW Forever)
+-- The spec cards on the Macros & Sets tab: per spec, the tooltip lines
+-- scored against the gear you wear, its Equipment Sets with the weights each
+-- one turns on, and its talent group. The switches about specs and sets are
+-- in the settings (Options > AddOns, the EllesmereUI panel).
 -- ============================================================
 
 GSI_UI = GSI_UI or {}
 local L = GSI_L
 
-local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo or function() return nil end
-local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant or function() return nil end
 local BackdropTemplateMixin = _G.BackdropTemplateMixin
 local BACKDROP_TEMPLATE = BackdropTemplateMixin and 'BackdropTemplate' or nil
 
 local function SkinFrame(f, s, t) if GSI_UI.SkinFrame then return GSI_UI:SkinFrame(f, s, t) end end
 local function SkinButton(b, r, p) if GSI_UI.SkinButton then return GSI_UI:SkinButton(b, r, p) end end
-local function SkinSlider(s, bg, w, h) if GSI_UI.SkinSlider then return GSI_UI:SkinSlider(s, bg, w, h) end end
-local function FormatWeight(v) return GSI_UI.FormatWeight and GSI_UI:FormatWeight(v) or tostring(v) end
-local function FormatStatValue(k, v) return GSI_UI.FormatStatValue and GSI_UI:FormatStatValue(k, v) or tostring(v) end
-local STAT_DISPLAY_NAMES = GSI_UI.STAT_DISPLAY_NAMES or {}
 
 -- Helper: Returns list of available profiles/orientations for a class
--- ---------------------------------------------------------------
 function GSI_UI:GetClassProfiles(playerClass)
     local classData = GSI_ClassicData and GSI_ClassicData.Classes and GSI_ClassicData.Classes[playerClass]
     local numSpecs = (playerClass == "DRUID") and 4 or 3
@@ -87,189 +84,23 @@ function GSI_UI:GetClassProfiles(playerClass)
     return list
 end
 
+
 -- ---------------------------------------------------------------
+-- The cards, built into scrollChild under a header of their own.
+-- host: the tab's frame (the cards refresh while it is shown).
+-- onResize: called after the cards changed height.
+-- Returns { top = the header (the caller places it), Refresh(), Height() }.
 -- ---------------------------------------------------------------
--- TAB 5: SETTINGS
--- ---------------------------------------------------------------
-function GSI_UI:DrawSettings(parent)
-    local title = self:CreateText(parent, "TITLE", L["Addon Settings"])
-    title:SetPoint("TOPLEFT", 16, -16)
-    title:SetPoint("RIGHT", parent, "RIGHT", -16, 0)
-    if title.SetWordWrap then title:SetWordWrap(false) end
-
-    local sf = CreateFrame("ScrollFrame", "GSI_SettingsScroll", parent, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", 0, -46)
-    sf:SetPoint("BOTTOMRIGHT", -28, 12)
-    if self.SkinScrollBar then
-        self:SkinScrollBar(sf)
-    end
-
-    local scrollChild = CreateFrame("Frame", nil, sf)
-    scrollChild:SetSize(math.max(400, (sf:GetWidth() or 710) - 4), 560)
-    sf:SetScrollChild(scrollChild)
-
-    sf:HookScript("OnSizeChanged", function(selfSf, width)
-        if width and width > 100 then
-            scrollChild:SetWidth(math.max(400, width - 4))
-        end
-    end)
-
-    local desc = self:CreateText(scrollChild, "BODY", L["All addon settings are in the WoW Interface Options, and with EllesmereUI in its options panel (GearSetImprover section)."])
-    desc:SetPoint("TOPLEFT", 16, -4)
-    desc:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    desc:SetJustifyH("LEFT")
-    if desc.SetWordWrap then desc:SetWordWrap(true) end
-
-    local openBtn = CreateFrame("Button", nil, scrollChild, BACKDROP_TEMPLATE)
-    openBtn:SetSize(200, 28)
-    openBtn:SetPoint("TOPLEFT", desc, "BOTTOMLEFT", 0, -14)
-    openBtn:SetText(L["Open Settings"])
-    SkinButton(openBtn, nil, true)
-    openBtn:SetScript("OnClick", function()
-        if GSI_UI.OpenSettings then
-            GSI_UI:OpenSettings()
-        end
-    end)
-
-    local deMacroBtn = CreateFrame("Button", nil, scrollChild, BACKDROP_TEMPLATE)
-    deMacroBtn:SetSize(160, 28)
-    deMacroBtn:SetPoint("LEFT", openBtn, "RIGHT", 10, 0)
-    deMacroBtn:SetText(L["Pickup DE Macro"])
-    SkinButton(deMacroBtn, nil, false)
-    deMacroBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    deMacroBtn:RegisterForDrag("LeftButton")
-    deMacroBtn:SetScript("OnDragStart", function()
-        if GSI_UI.PickupDisenchantMacro then
-            GSI_UI:PickupDisenchantMacro()
-        end
-    end)
-    deMacroBtn:SetScript("OnClick", function()
-        if GSI_UI.PickupDisenchantMacro then
-            GSI_UI:PickupDisenchantMacro()
-        end
-    end)
-    deMacroBtn:SetScript("OnEnter", function(selfBtn)
-        GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
-        GameTooltip:ClearLines()
-        GameTooltip:AddLine(L["|cffffcc00Disenchant Clean-up Macro|r"], 1, 1, 1)
-        GameTooltip:AddLine(L["Click or drag to place a macro ('GSI: DE Clean') on your Action Bar that disenchants obsolete gear items from the Clean-up list one by one."], 0.9, 0.9, 0.9, true)
-        GameTooltip:AddLine(L["|cff00ff00Click / Drag:|r Attach macro to cursor"], 0, 1, 0)
-        GameTooltip:Show()
-    end)
-    deMacroBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    -- General Settings
-    local generalHeader = self:CreateText(scrollChild, "CARD_TITLE", L["General Options"])
-    generalHeader:SetPoint("TOPLEFT", openBtn, "BOTTOMLEFT", 0, -20)
-    generalHeader:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    if generalHeader.SetWordWrap then generalHeader:SetWordWrap(false) end
-
-    local genDiv = scrollChild:CreateTexture(nil, "ARTWORK")
-    genDiv:SetPoint("TOPLEFT", generalHeader, "BOTTOMLEFT", 0, -4)
-    genDiv:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    genDiv:SetHeight((self.PP and self:PP(1)) or 1)
-    genDiv:SetColorTexture(1, 1, 1, 0.08)
-
-    local cbDisableChat = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
-    cbDisableChat:SetPoint("TOPLEFT", generalHeader, "BOTTOMLEFT", 0, -10)
-    if self.SkinCheckbox then self:SkinCheckbox(cbDisableChat) end
-    cbDisableChat.text = self:CreateText(cbDisableChat, "BODY", L["Disable Chat Output (Silent Mode)"])
-    cbDisableChat.text:SetPoint("LEFT", cbDisableChat, "RIGHT", 6, 0)
-    cbDisableChat.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    cbDisableChat.text:SetJustifyH("LEFT")
-    if cbDisableChat.text.SetWordWrap then cbDisableChat.text:SetWordWrap(true) end
-    cbDisableChat:SetChecked(GearSetImproverDB and GearSetImproverDB.disableChatOutput == true)
-    cbDisableChat:SetScript("OnClick", function(selfBtn)
-        if not GearSetImproverDB then GearSetImproverDB = {} end
-        GearSetImproverDB.disableChatOutput = selfBtn:GetChecked() and true or false
-        if GSI_UI.blizzOptionsPanel and GSI_UI.blizzOptionsPanel.cbDisableChat then
-            GSI_UI.blizzOptionsPanel.cbDisableChat:SetChecked(GearSetImproverDB.disableChatOutput)
-        end
-    end)
-    cbDisableChat:SetScript("OnEnter", function(selfBtn)
-        GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Disable Chat Output (Silent Mode)"], 1, 0.82, 0)
-        GameTooltip:AddLine(L["Disables all chat messages from the addon (e.g. login greeting, gear notifications, profile confirmations)."], 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    cbDisableChat:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    GSI_UI.cbDisableChat = cbDisableChat
-
-    local cbMerchantOverlay = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
-    cbMerchantOverlay:SetPoint("TOPLEFT", cbDisableChat, "BOTTOMLEFT", 0, -6)
-    if self.SkinCheckbox then self:SkinCheckbox(cbMerchantOverlay) end
-    cbMerchantOverlay.text = self:CreateText(cbMerchantOverlay, "BODY", L["Show Clean-up sell window at merchant"])
-    cbMerchantOverlay.text:SetPoint("LEFT", cbMerchantOverlay, "RIGHT", 6, 0)
-    cbMerchantOverlay.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    cbMerchantOverlay.text:SetJustifyH("LEFT")
-    if cbMerchantOverlay.text.SetWordWrap then cbMerchantOverlay.text:SetWordWrap(true) end
-    cbMerchantOverlay:SetChecked(not (GearSetImproverDB and GearSetImproverDB.merchantOverlayEnabled == false))
-    cbMerchantOverlay:SetScript("OnClick", function(selfBtn)
-        local val = selfBtn:GetChecked() and true or false
-        if GSI_UI.SetMerchantOverlayEnabled then
-            GSI_UI:SetMerchantOverlayEnabled(val)
-        else
-            if not GearSetImproverDB then GearSetImproverDB = {} end
-            GearSetImproverDB.merchantOverlayEnabled = val
-            if GSI_UI.UpdateMerchantPanel then
-                GSI_UI:UpdateMerchantPanel()
-            elseif not val then
-                if GSI_UI.merchantOverlay then GSI_UI.merchantOverlay:Hide() end
-                if _G["GSI_MerchantOverlay"] then _G["GSI_MerchantOverlay"]:Hide() end
-                if _G["GSI_MerchantToggleBtn"] then _G["GSI_MerchantToggleBtn"]:Hide() end
-            end
-        end
-        if GSI_UI.blizzOptionsPanel and GSI_UI.blizzOptionsPanel.cbMerchantOverlay then
-            GSI_UI.blizzOptionsPanel.cbMerchantOverlay:SetChecked(val)
-        end
-        local junkFrame = GSI_UI.mainFrame and GSI_UI.mainFrame.tabFrames and GSI_UI.mainFrame.tabFrames["JUNK"]
-        if junkFrame and GSI_UI.UpdateJunkList then
-            pcall(function() GSI_UI:UpdateJunkList(junkFrame) end)
-        end
-    end)
-    cbMerchantOverlay:SetScript("OnEnter", function(selfBtn)
-        GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Show Clean-up sell window at merchant"], 1, 0.82, 0)
-        GameTooltip:AddLine(L["Automatically docks the Clean-up sell panel next to the merchant window with a 'Sell All' button."], 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    cbMerchantOverlay:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    GSI_UI.cbMerchantOverlay = cbMerchantOverlay
-
-    local cbIgnoreLevel = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
-    cbIgnoreLevel:SetPoint("TOPLEFT", cbMerchantOverlay, "BOTTOMLEFT", 0, -6)
-    if self.SkinCheckbox then self:SkinCheckbox(cbIgnoreLevel) end
-    cbIgnoreLevel.text = self:CreateText(cbIgnoreLevel, "BODY", L["Ignore item level requirements"])
-    cbIgnoreLevel.text:SetPoint("LEFT", cbIgnoreLevel, "RIGHT", 6, 0)
-    cbIgnoreLevel.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    cbIgnoreLevel.text:SetJustifyH("LEFT")
-    if cbIgnoreLevel.text.SetWordWrap then cbIgnoreLevel.text:SetWordWrap(true) end
-    cbIgnoreLevel:SetScript("OnClick", function(selfBtn)
-        if GSI_OptimizationEngine and GSI_OptimizationEngine.SetIgnoreLevelRequirement then
-            GSI_OptimizationEngine:SetIgnoreLevelRequirement(selfBtn:GetChecked() and true or false)
-        end
-    end)
-    cbIgnoreLevel:SetScript("OnEnter", function(selfBtn)
-        GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Ignore item level requirements"], 1, 0.82, 0)
-        GameTooltip:AddLine(L["Items above your level count as usable: Best in Bag and its Equip buttons offer them, and upgrade toasts show them however far above your level they are. The game decides whether one can be put on; an item it refuses goes back to the bag. Tooltips and Clean-up always compare them."], 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    cbIgnoreLevel:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    -- Specs, Equipment Sets & Weights: one card per spec holds everything
-    -- tied to it: the tooltip lines scored against the gear you wear (the
-    -- "orientations"), the spec's Equipment Sets with the weights each one
-    -- turns on, and its talent group (dual spec).
+function GSI_UI:DrawSpecCards(scrollChild, host, onResize)
     local playerClass = (GSI_ClassicData and GSI_ClassicData.GetPlayerClass and GSI_ClassicData:GetPlayerClass())
         or select(2, UnitClass("player")) or "WARRIOR"
     local profiles = self:GetClassProfiles(playerClass)
     local profileCheckboxes = {}
     local lastElem
-    local UpdateSettingsLayoutAndSync
+    local UpdateCards
 
     local setHeader = self:CreateText(scrollChild, "CARD_TITLE", L["Specs, Equipment Sets & Weights"])
-    setHeader:SetPoint("TOPLEFT", cbIgnoreLevel, "BOTTOMLEFT", 0, -20)
+    setHeader:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 6, 0)
     setHeader:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
     if setHeader.SetWordWrap then setHeader:SetWordWrap(true) end
 
@@ -279,98 +110,8 @@ function GSI_UI:DrawSettings(parent)
     setDiv:SetHeight((self.PP and self:PP(1)) or 1)
     setDiv:SetColorTexture(1, 1, 1, 0.08)
 
-    local cbSpecAuto = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
-    cbSpecAuto:SetPoint("TOPLEFT", setHeader, "BOTTOMLEFT", 0, -10)
-    if self.SkinCheckbox then self:SkinCheckbox(cbSpecAuto) end
-    cbSpecAuto.text = self:CreateText(cbSpecAuto, "BODY", L["Detect the specialization from your talents (follows respecs)"])
-    cbSpecAuto.text:SetPoint("LEFT", cbSpecAuto, "RIGHT", 6, 0)
-    cbSpecAuto.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    cbSpecAuto.text:SetJustifyH("LEFT")
-    cbSpecAuto:SetScript("OnClick", function(selfBtn)
-        if GSI_StatWeights and GSI_StatWeights.SetSpecAuto then
-            GSI_StatWeights:SetSpecAuto(selfBtn:GetChecked() and true or false)
-        end
-    end)
-    cbSpecAuto:SetScript("OnEnter", function(selfBtn)
-        GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Auto-detect specialization"], 1, 0.82, 0)
-        GameTooltip:AddLine(L["Uses the talent tree with the most points. Picking a spec in the header dropdown (or /gsi spec <name>) pins it and turns this off; /gsi spec auto turns it back on."], 1, 1, 1, true)
-        GameTooltip:AddLine(L["Feral druids: talents cannot tell Cat from Bear, so your last Cat/Bear pick decides."], 0.7, 0.9, 1, true)
-        GameTooltip:Show()
-    end)
-    cbSpecAuto:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    local cbSetAuto = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
-    cbSetAuto:SetPoint("TOPLEFT", cbSpecAuto, "BOTTOMLEFT", 0, -6)
-    if self.SkinCheckbox then self:SkinCheckbox(cbSetAuto) end
-    cbSetAuto.text = self:CreateText(cbSetAuto, "BODY", L["Equip the spec's set when your spec changes"])
-    cbSetAuto.text:SetPoint("LEFT", cbSetAuto, "RIGHT", 6, 0)
-    cbSetAuto.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    cbSetAuto.text:SetJustifyH("LEFT")
-    cbSetAuto:SetScript("OnClick", function(selfBtn)
-        if not GearSetImproverDB then GearSetImproverDB = {} end
-        GearSetImproverDB.specSetAutoEquip = selfBtn:GetChecked() and true or false
-    end)
-    cbSetAuto:SetScript("OnEnter", function(selfBtn)
-        GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Equip set on spec change"], 1, 0.82, 0)
-        GameTooltip:AddLine(L["When the talent-detected spec changes, the new spec's set (its card below) is put on, after combat if you are fighting; with several sets you choose one. Its weights go on with it."], 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    cbSetAuto:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    -- A set put on -> its spec and weights; weights picked in GSI -> their set
-    local function AddSyncCheck(anchor, label, key, title, tip)
-        local cb = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
-        if self.SkinCheckbox then self:SkinCheckbox(cb) end
-        cb.text = self:CreateText(cb, "BODY", label)
-        cb.text:SetPoint("LEFT", cb, "RIGHT", 6, 0)
-        cb.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-        cb.text:SetJustifyH("LEFT")
-        cb:SetScript("OnClick", function(selfBtn)
-            if not GearSetImproverDB then GearSetImproverDB = {} end
-            GearSetImproverDB[key] = selfBtn:GetChecked() and true or false
-        end)
-        cb:SetScript("OnEnter", function(selfBtn)
-            GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(title, 1, 0.82, 0)
-            GameTooltip:AddLine(tip, 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        return cb
-    end
-    local cbSetWeights = AddSyncCheck(cbSetAuto, L["A set you put on turns its spec and weights on"], "setChangesWeights",
-        L["Set changes the weights"],
-        L["Putting on one of the sets on the cards below (here, with the Equipment Manager or another addon) makes its spec the one scored and turns its weights on. The spec your talents play goes back to Auto."])
-    local cbWeightsSet = AddSyncCheck(cbSetWeights, L["Weights picked in GSI put on their set"], "weightsEquipSet",
-        L["Weights put on their set"],
-        L["Picking a mode or a spec in the GSI window's header (or /gsi mode, /gsi spec) puts on that spec's set for those weights, after combat if you are fighting. A spec without a set for them: its only set, or you choose one."])
-
-    local cbCompareSets = CreateFrame("CheckButton", nil, scrollChild, "UICheckButtonTemplate")
-    cbCompareSets:SetPoint("TOPLEFT", cbWeightsSet, "BOTTOMLEFT", 0, -6)
-    if self.SkinCheckbox then self:SkinCheckbox(cbCompareSets) end
-    cbCompareSets.text = self:CreateText(cbCompareSets, "BODY", L["Tooltips: a line for every Equipment Set of every spec"])
-    cbCompareSets.text:SetPoint("LEFT", cbCompareSets, "RIGHT", 6, 0)
-    cbCompareSets.text:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
-    cbCompareSets.text:SetJustifyH("LEFT")
-    cbCompareSets:SetScript("OnClick", function(selfBtn)
-        if not GearSetImproverDB then GearSetImproverDB = {} end
-        GearSetImproverDB.compareSpecSets = selfBtn:GetChecked() and true or false
-        if GSI_TooltipHook and GSI_TooltipHook.RefreshShownTooltips then GSI_TooltipHook:RefreshShownTooltips() end
-    end)
-    cbCompareSets:SetScript("OnEnter", function(selfBtn)
-        GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Compare with every spec's sets"], 1, 0.82, 0)
-        GameTooltip:AddLine(L["Every spec of your class gets one tooltip line per set on its card, scored with the set's weights (a set that keeps the weights: the spec's ticked or current mode)."], 1, 1, 1, true)
-        GameTooltip:AddLine(L["Your active spec keeps its lines against the gear you wear and adds its sets that are not on now. Off: only the ticked lines, all against the gear you wear."], 0.7, 0.9, 1, true)
-        GameTooltip:Show()
-    end)
-    cbCompareSets:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
     local setDesc = self:CreateText(scrollChild, "BODY", L["Each card: the tooltip lines scored against the gear you wear, the spec's Equipment Sets with the weights each one turns on when it goes on, and its talent group. Sets and groups belong to this character."])
-    setDesc:SetPoint("TOPLEFT", cbCompareSets, "BOTTOMLEFT", 0, -8)
+    setDesc:SetPoint("TOPLEFT", setHeader, "BOTTOMLEFT", 0, -10)
     setDesc:SetPoint("RIGHT", scrollChild, "RIGHT", -16, 0)
     setDesc:SetJustifyH("LEFT")
     if setDesc.SetWordWrap then setDesc:SetWordWrap(true) end
@@ -414,9 +155,9 @@ function GSI_UI:DrawSettings(parent)
 
     -- Sets, modes or the list changed: cards, their heights, open tooltips
     local function SpecSetsChanged()
-        if UpdateSettingsLayoutAndSync then
-            UpdateSettingsLayoutAndSync()
-            if C_Timer and C_Timer.After then C_Timer.After(0, UpdateSettingsLayoutAndSync) end
+        if UpdateCards then
+            UpdateCards()
+            if C_Timer and C_Timer.After then C_Timer.After(0, UpdateCards) end
         elseif RefreshSetRows then
             RefreshSetRows()
         end
@@ -777,14 +518,9 @@ function GSI_UI:DrawSettings(parent)
                 end
             end
         end
-        cbSpecAuto:SetChecked(not GSI_StatWeights or not GSI_StatWeights.IsSpecAuto or GSI_StatWeights:IsSpecAuto())
-        cbSetAuto:SetChecked(not GSI_UI.IsSpecSetAutoEquip or GSI_UI:IsSpecSetAutoEquip())
-        cbSetWeights:SetChecked(not GSI_UI.IsSetChangesWeights or GSI_UI:IsSetChangesWeights())
-        cbWeightsSet:SetChecked(not GSI_UI.IsWeightsEquipSet or GSI_UI:IsWeightsEquipSet())
-        cbCompareSets:SetChecked(not GSI_UI.IsCompareSpecSets or GSI_UI:IsCompareSpecSets())
     end
     GSI_UI.RefreshSpecSetRows = function()
-        if UpdateSettingsLayoutAndSync then UpdateSettingsLayoutAndSync() else RefreshSetRows() end
+        if UpdateCards then UpdateCards() else RefreshSetRows() end
     end
 
     if CreateFrame then
@@ -796,23 +532,17 @@ function GSI_UI:DrawSettings(parent)
         pcall(setsWatcher.RegisterEvent, setsWatcher, "EQUIPMENT_SWAP_FINISHED")
         local queued = false
         setsWatcher:SetScript("OnEvent", function()
-            if not parent:IsVisible() or queued then return end
+            if not host:IsVisible() or queued then return end
             queued = true
             local function Run()
                 queued = false
-                if parent:IsVisible() and UpdateSettingsLayoutAndSync then UpdateSettingsLayoutAndSync() end
+                if host:IsVisible() and UpdateCards then UpdateCards() end
             end
             if C_Timer and C_Timer.After then C_Timer.After(0.2, Run) else Run() end
         end)
     end
 
-    UpdateSettingsLayoutAndSync = function()
-        local hasDE = GSI_UI.HasDisenchantSpell and GSI_UI:HasDisenchantSpell()
-        deMacroBtn:SetShown(hasDE and true or false)
-
-        cbDisableChat:SetChecked(GearSetImproverDB and GearSetImproverDB.disableChatOutput == true)
-        cbMerchantOverlay:SetChecked(not (GearSetImproverDB and GearSetImproverDB.merchantOverlayEnabled == false))
-        cbIgnoreLevel:SetChecked(GearSetImproverDB and GearSetImproverDB.ignoreLevelRequirement == true)
+    UpdateCards = function()
         for _, cb in ipairs(profileCheckboxes) do
             local checked = false
             if GearSetImproverDB and GearSetImproverDB.tooltipProfiles and GearSetImproverDB.tooltipProfiles[playerClass] then
@@ -821,28 +551,22 @@ function GSI_UI:DrawSettings(parent)
             cb:SetChecked(checked)
         end
         pcall(RefreshSetRows)
+        if onResize then pcall(onResize) end
+    end
 
-        local topY = scrollChild:GetTop()
+    local section = { top = setHeader }
+    function section:Refresh()
+        UpdateCards()
+        -- heights settle a frame later
+        if C_Timer and C_Timer.After then C_Timer.After(0, UpdateCards) end
+    end
+    function section:Height()
+        local topY = setHeader:GetTop()
         local botY = lastElem and lastElem.GetBottom and lastElem:GetBottom()
-        local fallbackH = 320 + (#profiles * 36)
-        local targetH = fallbackH
-        if topY and botY and topY > botY then
-            targetH = math.max(fallbackH, math.ceil(topY - botY) + 28)
-        end
-        scrollChild:SetWidth(math.max(400, (sf:GetWidth() or 710) - 4))
-        scrollChild:SetHeight(math.max(540, targetH))
+        if topY and botY and topY > botY then return math.ceil(topY - botY) end
+        local h = 60
+        for _, c in ipairs(cards) do h = h + (c:GetHeight() or 120) + 8 end
+        return h
     end
-
-    UpdateSettingsLayoutAndSync()
-    parent:HookScript("OnShow", function()
-        UpdateSettingsLayoutAndSync()
-        if C_Timer and C_Timer.After then
-            C_Timer.After(0, UpdateSettingsLayoutAndSync)
-        end
-    end)
-    if C_Timer and C_Timer.After then
-        C_Timer.After(0, UpdateSettingsLayoutAndSync)
-    end
+    return section
 end
-
--- ---------------------------------------------------------------

@@ -292,9 +292,67 @@ function GSI_UI:RegisterBlizzardOptions()
         lastSpecElem = cbSpec
     end
 
+    -- Section: Spec and gear (the spec cards themselves are on the Macros & Sets tab)
+    local specGearHeader = content:CreateFontString(nil, "OVERLAY")
+    specGearHeader:SetPoint("TOPLEFT", lastSpecElem, "BOTTOMLEFT", 0, -14)
+    GSI_UI:ApplyFont(specGearHeader, "CARD_TITLE")
+    AnchorBlizzLine(specGearHeader, "LEFT", true)
+    specGearHeader:SetText(L["SPEC AND GEAR"])
+
+    local specChecks = {}
+    local function AddSpecCheck(label, tip, relativeTo, get, set)
+        local cb = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+        cb:SetPoint("TOPLEFT", relativeTo, "BOTTOMLEFT", 0, (relativeTo == specGearHeader) and -6 or -4)
+        if GSI_UI and GSI_UI.SkinCheckbox then GSI_UI:SkinCheckbox(cb) end
+        cb.text = cb:CreateFontString(nil, "OVERLAY")
+        GSI_UI:ApplyFont(cb.text, "BODY")
+        AnchorBlizzCheckLabel(cb, label)
+        cb:SetScript("OnClick", function(selfBtn) set(selfBtn:GetChecked() and true or false) end)
+        cb:SetScript("OnEnter", function(selfBtn)
+            GameTooltip:SetOwner(selfBtn, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(label, 1, 0.82, 0)
+            GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        cb.get = get
+        cb:SetChecked(get())
+        specChecks[#specChecks + 1] = cb
+        return cb
+    end
+    local function DBSet(key) return function(v) if not GearSetImproverDB then GearSetImproverDB = {} end GearSetImproverDB[key] = v end end
+    local cbSpecAuto = AddSpecCheck(L["Detect the spec from your talents"],
+        L["Follows respecs and dual spec. Picking a spec in the GSI window's header pins it and turns this off. Feral druids: your last Cat or Bear pick decides."],
+        specGearHeader,
+        function() return not GSI_StatWeights or not GSI_StatWeights.IsSpecAuto or GSI_StatWeights:IsSpecAuto() end,
+        function(v) if GSI_StatWeights and GSI_StatWeights.SetSpecAuto then GSI_StatWeights:SetSpecAuto(v) end end)
+    local cbSetAuto = AddSpecCheck(L["Equip the spec's set when your spec changes"],
+        L["After a spec change the spec's set goes on (after combat if you are fighting); with several sets you pick one. Its weights go on with it."],
+        cbSpecAuto,
+        function() return not GSI_UI.IsSpecSetAutoEquip or GSI_UI:IsSpecSetAutoEquip() end,
+        DBSet("specSetAutoEquip"))
+    local cbSetWeights = AddSpecCheck(L["A set you put on turns its spec and weights on"],
+        L["Putting on one of the sets on the spec pages (with the Equipment Manager, another addon or GSI) makes its spec the one scored and turns its weights on. The spec your talents play goes back to Auto."],
+        cbSetAuto,
+        function() return not GSI_UI.IsSetChangesWeights or GSI_UI:IsSetChangesWeights() end,
+        DBSet("setChangesWeights"))
+    local cbWeightsSet = AddSpecCheck(L["Weights picked in GSI put on their set"],
+        L["Picking a mode or a spec in the GSI window's header (or /gsi mode, /gsi spec) puts on that spec's set for those weights, after combat if you are fighting. A spec without a set for them: its only set, or you choose one."],
+        cbSetWeights,
+        function() return not GSI_UI.IsWeightsEquipSet or GSI_UI:IsWeightsEquipSet() end,
+        DBSet("weightsEquipSet"))
+    local cbCompareSets = AddSpecCheck(L["Tooltips: a line for every set of every spec"],
+        L["Every spec gets a tooltip line per set on its page, scored with the set's weights. Off: only the ticked lines, against the gear you wear."],
+        cbWeightsSet,
+        function() return not GSI_UI.IsCompareSpecSets or GSI_UI:IsCompareSpecSets() end,
+        function(v)
+            DBSet("compareSpecSets")(v)
+            if GSI_TooltipHook and GSI_TooltipHook.RefreshShownTooltips then pcall(GSI_TooltipHook.RefreshShownTooltips, GSI_TooltipHook) end
+        end)
+
     -- Section: Clean-up Filter Settings
     local junkHeader = content:CreateFontString(nil, "OVERLAY")
-    junkHeader:SetPoint("TOPLEFT", lastSpecElem, "BOTTOMLEFT", 0, -14)
+    junkHeader:SetPoint("TOPLEFT", cbCompareSets, "BOTTOMLEFT", 0, -14)
     GSI_UI:ApplyFont(junkHeader, "CARD_TITLE")
     AnchorBlizzLine(junkHeader, "LEFT", true)
     junkHeader:SetText(L["Clean-up (Outdated Gear) Settings:"])
@@ -627,6 +685,7 @@ function GSI_UI:RegisterBlizzardOptions()
                 end
                 cbObj:SetChecked(checked)
             end
+            for _, cb in ipairs(specChecks) do cb:SetChecked(cb.get() and true or false) end
 
             local jv = GearSetImproverDB.junkThreshold or 5
             junkSlider:SetValue(jv)
