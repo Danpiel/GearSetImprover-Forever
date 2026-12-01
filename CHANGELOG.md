@@ -1,3 +1,13 @@
+# GearSetImprover Forever (unreleased)
+
+### Fixes found by luacheck against the WoW Forever API
+
+* **Disenchant Value Warning:** the guard against a Disenchant click on a bag item works on WoW Forever. It asked the global `IsCurrentSpell`, which the Forever client does not have (it has `C_Spell.IsCurrentSpell`), so it never noticed a Disenchant cursor.
+* **Spec and mode dropdowns** close when you click beside them.
+* **Disenchant warning window** no longer writes the global `_`, which can taint Blizzard code.
+
+---
+
 # GearSetImprover Forever v1.6.0
 
 ### Recommendations, Ratings on Item Icons, Every Language, Trinkets Scored

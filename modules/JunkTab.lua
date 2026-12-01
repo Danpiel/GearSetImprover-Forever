@@ -5,6 +5,8 @@
 -- ============================================================
 
 local L = GSI_L
+-- WoW Forever has only C_Spell.IsCurrentSpell; older clients the global
+local IsCurrentSpell = (C_Spell and C_Spell.IsCurrentSpell) or IsCurrentSpell
 
 -- Static Popup for confirmation
 StaticPopupDialogs["GSI_CONFIRM_SELL_ALL"] = {

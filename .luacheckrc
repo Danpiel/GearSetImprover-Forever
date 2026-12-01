@@ -13,6 +13,7 @@ files["modules/profiles/"] = { ignore = { "314" } }
 
 -- Globals of other addons and libraries GSI talks to
 stds.addons = { read_globals = {
+    "GSI_MerchantToggleBtn", -- a frame GSI creates by name
     "Baganator",
     "CCS",
     "option",
@@ -226,4 +227,56 @@ stds.wow_forever = client and client() or { read_globals = {
     "wipe",
 } }
 
-std = "lua51+wow_forever+addons"
+-- Older WoW API the WoW Forever client does not have. The code only calls
+-- these as a fallback after checking they exist (`X and X(...)`,
+-- `C_Spell.Y or Y`, `MAX_Z or 18`). Add a name here only after checking
+-- that its call is guarded; a name missing from the client otherwise is a bug.
+stds.legacy = { read_globals = {
+    "BANK_CONTAINER",
+    "BOOKTYPE_SPELL",
+    "EquipItemByName",
+    "GearManagerDialog_Update",
+    "GetAddOnMetadata",
+    "GetContainerItemInfo",
+    "GetContainerItemLink",
+    "GetContainerNumSlots",
+    "GetEquipmentSetInfo",
+    "GetEquipmentSetItemIDs",
+    "GetFactionInfoByID",
+    "GetItemSetInfo",
+    "GetItemStats",
+    "GetNumEquipmentSets",
+    "GetNumSkillLines",
+    "GetNumSpellTabs",
+    "GetNumTalentTabs",
+    "GetNumTalents",
+    "GetSkillLineInfo",
+    "GetSpecialization",
+    "GetSpecializationInfo",
+    "GetSpellBookItemInfo",
+    "GetSpellBookItemName",
+    "GetSpellCooldown",
+    "GetSpellInfo",
+    "GetSpellTabInfo",
+    "GetSpellTexture",
+    "GetTalentInfo",
+    "GetTalentTabInfo",
+    "InterfaceOptionsFrame",
+    "InterfaceOptionsFrame_OpenToCategory",
+    "InterfaceOptions_AddCategory",
+    "IsCurrentSpell",
+    "LOOTFRAME_NUMBUTTONS",
+    "MAX_ACCOUNT_MACROS",
+    "MAX_CHARACTER_MACROS",
+    "MAX_CONTAINER_ITEMS",
+    "NUM_BANKGENERIC_SLOTS",
+    "PickupContainerItem",
+    "STATICPOPUP_NUMDIALOGS",
+    "UnitDefense",
+    "UseContainerItem",
+    C_Item = { fields = { "GetItemIDByLocation" } },
+    C_SpecializationInfo = { fields = { "GetNumSpecializations" } },
+    C_Spell = { fields = { "IsSpellKnown" } },
+} }
+
+std = "lua51+wow_forever+legacy+addons"

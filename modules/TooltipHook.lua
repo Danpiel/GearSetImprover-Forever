@@ -4,6 +4,9 @@
 -- and set progression lines to item tooltips.
 -- ============================================================
 
+-- WoW Forever has only C_Spell.IsCurrentSpell; older clients the global
+local IsCurrentSpell = (C_Spell and C_Spell.IsCurrentSpell) or IsCurrentSpell
+
 GSI_TooltipHook = {
     _revision = 1,
     _initialized = false,
