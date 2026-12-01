@@ -1022,6 +1022,8 @@ GSI_AddTranslations("koKR", {
     ["Bank"] = "은행",
     ["Merchant"] = "상인",
     ["Loot window"] = "전리품 창",
+    ["Quest rewards"] = "퀘스트 보상",
+    ["The rewards of a quest at its giver, in the quest log and on the map."] = "퀘스트를 주는 NPC, 퀘스트 목록, 지도에서 보이는 퀘스트 보상.",
     ["Baganator"] = "Baganator",
     ["Baganator places the mark itself (its corner settings); size and colours come from here."] = "표시 위치는 Baganator가 직접 정합니다 (Baganator의 모서리 설정). 크기와 색상은 여기서 가져옵니다.",
     ["How GSI shows whether an item is better than what you wear: numbers in tooltips, arrows or numbers on item icons. The sample icons show the current look."] = "아이템이 착용 중인 장비보다 좋은지 GSI가 보여 주는 방식: 툴팁의 숫자, 아이템 아이콘의 화살표 또는 숫자. 샘플 아이콘은 현재 모양을 보여 줍니다.",

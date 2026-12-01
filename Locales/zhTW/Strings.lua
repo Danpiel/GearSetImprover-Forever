@@ -1022,6 +1022,8 @@ GSI_AddTranslations("zhTW", {
     ["Bank"] = "銀行",
     ["Merchant"] = "商人",
     ["Loot window"] = "拾取視窗",
+    ["Quest rewards"] = "任務獎勵",
+    ["The rewards of a quest at its giver, in the quest log and on the map."] = "任務發布者處、任務日誌和地圖上顯示的任務獎勵。",
     ["Baganator"] = "Baganator",
     ["Baganator places the mark itself (its corner settings); size and colours come from here."] = "標記的位置由 Baganator 自行決定（見其角落設定），大小和顏色則取自此處。",
     ["How GSI shows whether an item is better than what you wear: numbers in tooltips, arrows or numbers on item icons. The sample icons show the current look."] = "GSI 如何顯示物品是否比你目前穿戴的更好：提示資訊中的數字，或物品圖示上的箭頭或數字。範例圖示顯示目前外觀。",

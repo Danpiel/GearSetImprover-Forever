@@ -1022,6 +1022,8 @@ GSI_AddTranslations("itIT", {
     ["Bank"] = "Banca",
     ["Merchant"] = "Mercante",
     ["Loot window"] = "Finestra del bottino",
+    ["Quest rewards"] = "Ricompense delle missioni",
+    ["The rewards of a quest at its giver, in the quest log and on the map."] = "Le ricompense di una missione da chi la assegna, nel registro missioni e sulla mappa.",
     ["Baganator"] = "Baganator",
     ["Baganator places the mark itself (its corner settings); size and colours come from here."] = "Baganator posiziona il segno da sé (nelle sue impostazioni degli angoli); dimensione e colori vengono presi da qui.",
     ["How GSI shows whether an item is better than what you wear: numbers in tooltips, arrows or numbers on item icons. The sample icons show the current look."] = "Come GSI mostra se un oggetto è migliore di quello che indossi: numeri nei tooltip, frecce o numeri sulle icone degli oggetti. Le icone di esempio mostrano l'aspetto attuale.",

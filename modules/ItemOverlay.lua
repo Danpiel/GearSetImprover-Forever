@@ -64,14 +64,15 @@ M.OPTIONS = {
       values = { { "arrow", L["Arrow"] }, { "number", L["Number"] }, { "both", L["Arrow and number"] } } },
     { key = "value", type = "select", default = "delta", label = L["Number shows"],
       values = { { "delta", L["Difference to what you wear"] }, { "percent", L["Difference in percent"] }, { "score", L["The item's own score"] } } },
-    { key = "minDelta", type = "slider", default = 1, min = 0, max = 20, step = 0.5,
+    -- 0 by default: at low levels whole items score a point or two, so any fixed step hid most upgrades
+    { key = "minDelta", type = "slider", default = 0, min = 0, max = 20, step = 0.5,
       label = L["Only from a difference of (GSI Score)"],
       tip = L["Smaller differences show nothing."] },
     { key = "showDowngrades", type = "toggle", default = false,
       label = L["Mark worse gear too"],
       tip = L["A downward arrow or a negative number on gear worse than what you wear."] },
 
-    { header = L["LOOK"] },
+    { header = L["LOOK"], preview = true }, -- the EllesmereUI page shows the sample icons here
     { key = "arrowStyle", type = "select", default = "classic", label = L["Arrow"],
       values = { { "classic", L["Green and red"] }, { "tinted", L["In the colours below"] } } },
     { key = "upColor", type = "select", default = "green", label = L["Colour of better gear"], colors = true },
@@ -87,6 +88,8 @@ M.OPTIONS = {
     { key = "bank", type = "toggle", default = true, label = L["Bank"] },
     { key = "merchant", type = "toggle", default = true, label = L["Merchant"] },
     { key = "loot", type = "toggle", default = true, label = L["Loot window"] },
+    { key = "quest", type = "toggle", default = true, label = L["Quest rewards"],
+      tip = L["The rewards of a quest at its giver, in the quest log and on the map."] },
     { key = "euiBags", type = "toggle", default = true, label = L["EllesmereUI Bags"],
       tip = L["The bags, reagent bag and bank of EllesmereUI, in grid and list view."] },
     { key = "baganator", type = "toggle", default = true, label = L["Baganator"],
@@ -138,7 +141,7 @@ function M:Set(key, value)
     end
     self:ApplyLook()
     self:Repaint()
-    if self.preview and self.preview.Update then self.preview:Update() end
+    self:UpdatePreviews()
 end
 
 -- Back to the defaults
@@ -149,7 +152,7 @@ function M:Reset()
     end
     self:ApplyLook()
     self:Repaint()
-    if self.preview and self.preview.Update then self.preview:Update() end
+    self:UpdatePreviews()
 end
 
 -- ------------------------------------------------------------
@@ -211,9 +214,10 @@ end
 -- The mark for a rating: "up", "down" or nil, and the number's text
 local function Mark(r)
     if not r then return nil end
-    local minDelta = tonumber(M:Get("minDelta")) or 1
+    local minDelta = tonumber(M:Get("minDelta")) or 0
     local dir
-    if r.delta >= minDelta and r.delta > 0 then
+    -- An empty slot filled is an upgrade whatever the threshold
+    if r.delta > 0 and (r.delta >= minDelta or (r.base or 0) <= 0) then
         dir = "up"
     elseif M:Get("showDowngrades") and r.delta <= -minDelta and r.delta < 0 then
         dir = "down"
@@ -430,11 +434,36 @@ local function RefreshLoot()
     end
 end
 
+-- Quest rewards (QuestInfo_Display fills them): QuestInfoRewardsFrame at the quest giver and in the quest log,
+-- MapQuestInfoRewardsFrame in the map's quest details. Buttons are rewardsFrame.RewardButtons, with type
+-- "choice" or "reward", objectType "item" and the reward's index as ID.
+local function RefreshQuest()
+    local on = M:Get("quest")
+    local shown = QuestInfoFrame and QuestInfoFrame.rewardsFrame
+    for _, f in ipairs({ _G.QuestInfoRewardsFrame, _G.MapQuestInfoRewardsFrame }) do
+        if f and type(f.RewardButtons) == "table" then
+            local visible = f:IsVisible()
+            -- the map's details always show a logged quest; the shared frame does when QuestInfo says so
+            local fromLog = (f == _G.MapQuestInfoRewardsFrame)
+                or (f == shown and QuestInfoFrame.questLog and true or false)
+            for _, b in pairs(f.RewardButtons) do
+                if on and visible and b:IsShown() and (b.objectType == nil or b.objectType == "item")
+                    and (b.type == "choice" or b.type == "reward") then
+                    local GetLink = fromLog and GetQuestLogItemLink or GetQuestItemLink
+                    ShowFor(b, GetLink and GetLink(b.type, b:GetID()))
+                else
+                    HideOn(b)
+                end
+            end
+        end
+    end
+end
+
 local refreshQueued = false
 local RefreshEUIMarks -- below
 function M:RefreshNow()
     refreshQueued = false
-    for _, fn in ipairs({ RefreshBags, RefreshBank, RefreshMerchant, RefreshLoot, RefreshEUIMarks }) do
+    for _, fn in ipairs({ RefreshBags, RefreshBank, RefreshMerchant, RefreshLoot, RefreshQuest, RefreshEUIMarks }) do
         local ok, err = pcall(fn)
         if not ok and GSI_Logger and GSI_Logger.Log then pcall(GSI_Logger.Log, GSI_Logger, "ItemOverlay: " .. tostring(err)) end
     end
@@ -612,6 +641,7 @@ local function HookFrames()
     if _G.MerchantFrame_UpdateMerchantInfo then hooksecurefunc("MerchantFrame_UpdateMerchantInfo", function() M:Refresh() end) end
     if _G.MerchantFrame_UpdateBuybackInfo then hooksecurefunc("MerchantFrame_UpdateBuybackInfo", function() M:Refresh() end) end
     if _G.LootFrame_Update then hooksecurefunc("LootFrame_Update", function() M:Refresh() end) end
+    if _G.QuestInfo_Display then hooksecurefunc("QuestInfo_Display", function() M:Refresh() end) end
     -- Scores change with weights, specs and gear: the ratings follow
     do
         if GSI_ItemScore and GSI_ItemScore.ResetCache then hooksecurefunc(GSI_ItemScore, "ResetCache", function() M:ClearCache() end) end
@@ -642,7 +672,8 @@ function M:Initialize()
     end
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "MERCHANT_SHOW", "MERCHANT_UPDATE",
-                         "LOOT_OPENED", "BANKFRAME_OPENED", "GET_ITEM_INFO_RECEIVED", "ADDON_LOADED", "PLAYER_LEVEL_UP" }) do
+                         "LOOT_OPENED", "BANKFRAME_OPENED", "GET_ITEM_INFO_RECEIVED", "ADDON_LOADED", "PLAYER_LEVEL_UP",
+                         "QUEST_DETAIL", "QUEST_COMPLETE" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     ev:SetScript("OnEvent", function(_, e, arg1)
@@ -711,6 +742,15 @@ local function BuildPreview(parent)
     return p
 end
 
+-- Sample icons live on the game's settings page and on the EllesmereUI page (rebuilt each time it opens)
+local previews = setmetatable({}, { __mode = "k" })
+function M:AddPreview(p) previews[p] = true end
+function M:UpdatePreviews()
+    for p in pairs(previews) do
+        if p.Update then pcall(p.Update, p) end
+    end
+end
+
 function M:RegisterOptionsPanel()
     if self.optionsPanel then return end
     local panel = CreateFrame("Frame", "GSI_RatingOptionsPanel", UIParent)
@@ -739,7 +779,7 @@ function M:RegisterOptionsPanel()
 
     local preview = BuildPreview(content)
     preview:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -8)
-    self.preview = preview
+    self:AddPreview(preview)
 
     local refreshers = {}
     local last = preview
@@ -909,6 +949,14 @@ function M:BuildEllesmerePage(W, parent, y)
     for _, opt in ipairs(self.OPTIONS) do
         if opt.header then
             _, h = W:SectionHeader(parent, opt.header, y); y = y - h
+            if opt.preview then
+                -- The sample icons, so a change of look shows at once without an upgrade in the bags
+                local p = BuildPreview(parent)
+                p:SetPoint("TOPLEFT", parent, "TOPLEFT", (EllesmereUI and EllesmereUI.CONTENT_PAD) or 40, y - 4)
+                self:AddPreview(p)
+                p:Update()
+                y = y - p:GetHeight() - 8
+            end
         elseif opt.type == "toggle" then
             _, h = W:Toggle(parent, opt.label, y,
                 function() return M:Get(opt.key) and true or false end,

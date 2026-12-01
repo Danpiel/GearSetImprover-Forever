@@ -57,6 +57,8 @@ GSI_AddTranslations("ruRU", {
     ["Bank"] = "Банк",
     ["Merchant"] = "Торговец",
     ["Loot window"] = "Окно добычи",
+    ["Quest rewards"] = "Награды за задания",
+    ["The rewards of a quest at its giver, in the quest log and on the map."] = "Награды задания у того, кто его выдаёт, в журнале заданий и на карте.",
     ["Baganator"] = "Baganator",
     ["Baganator places the mark itself (its corner settings); size and colours come from here."] = "Место отметки выбирает сам Baganator (в его настройках углов), размер и цвета берутся отсюда.",
     ["How GSI shows whether an item is better than what you wear: numbers in tooltips, arrows or numbers on item icons. The sample icons show the current look."] = "Как GSI показывает, лучше ли предмет надетого: числами в подсказках, стрелками или числами на иконках. Образцы иконок показывают текущий вид.",
