@@ -1,0 +1,119 @@
+name: Release to CurseForge
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version override (e.g. 1.6.2). Leave empty to use GearSetImprover.toc Version."
+        required: false
+        default: ""
+      release_type:
+        description: "CurseForge release type"
+        required: false
+        type: choice
+        default: auto
+        options:
+          - auto
+          - release
+          - beta
+          - alpha
+      dry_run:
+        description: "Dry run (build ZIP only, do not upload to CurseForge or create GitHub Release)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Lint & Publish to CurseForge
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua-check
+
+      - name: Run luacheck
+        run: luacheck .
+
+      - name: Resolve release parameters
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            RAW_VER="${GITHUB_REF_NAME}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            RAW_VER="${{ inputs.version }}"
+          else
+            RAW_VER="$(sed -n 's/^## Version:[[:space:]]*//p' GearSetImprover.toc | head -n1 | tr -d '\r')"
+          fi
+          VERSION="${RAW_VER#v}"
+          VERSION="${VERSION#V}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+          REL_TYPE="${{ inputs.release_type || 'auto' }}"
+          if [[ "${REL_TYPE}" == "auto" ]]; then
+            LOW="$(echo "${VERSION}" | tr '[:upper:]' '[:lower:]')"
+            if [[ "${LOW}" == *"alpha"* ]]; then
+              REL_TYPE="alpha"
+            elif [[ "${LOW}" == *"beta"* || "${LOW}" == *"rc"* ]]; then
+              REL_TYPE="beta"
+            else
+              REL_TYPE="release"
+            fi
+          fi
+          echo "release_type=${REL_TYPE}" >> "$GITHUB_OUTPUT"
+
+      - name: Package & Upload to CurseForge
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          ARGS=(
+            "--version" "${{ steps.meta.outputs.version }}"
+            "--release-type" "${{ steps.meta.outputs.release_type }}"
+            "--out-dir" "dist"
+            "--changelog-out" "dist/CHANGELOG_RELEASE.md"
+          )
+          if [[ "${{ inputs.dry_run }}" == "true" ]]; then
+            ARGS+=("--dry-run")
+          fi
+          python3 tools/release_curseforge.py "${ARGS[@]}"
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GearSetImprover-${{ steps.meta.outputs.version }}
+          path: dist/GearSetImprover-${{ steps.meta.outputs.version }}.zip
+
+      - name: Create GitHub Release
+        if: ${{ github.ref_type == 'tag' && inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          ZIP="dist/GearSetImprover-${{ steps.meta.outputs.version }}.zip"
+          EXTRA_FLAGS=()
+          if [[ "${{ steps.meta.outputs.release_type }}" != "release" ]]; then
+            EXTRA_FLAGS+=("--prerelease")
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ZIP}" --clobber
+          else
+            gh release create "${TAG}" "${ZIP}" \
+              --title "GearSetImprover Forever ${TAG}" \
+              --notes-file "dist/CHANGELOG_RELEASE.md" \
+              "${EXTRA_FLAGS[@]}"
+          fi

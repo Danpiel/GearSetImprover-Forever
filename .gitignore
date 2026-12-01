@@ -2,3 +2,4 @@
 *.bak-*
 .claude/settings.local.json
 tools/forever-data/cache/
+dist/

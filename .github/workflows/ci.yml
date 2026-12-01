@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-package:
+    name: Luacheck & Package Dry-Run
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua-check
+
+      - name: Run luacheck
+        run: luacheck .
+
+      - name: Verify addon ZIP packaging (dry-run)
+        run: python3 tools/release_curseforge.py --dry-run
