@@ -70,7 +70,7 @@ function GSI_UI:RegisterBlizzardOptions()
         end)
     end
 
-    local version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("GearSetImprover", "Version")) or (GetAddOnMetadata and GetAddOnMetadata("GearSetImprover", "Version")) or "1.5.0"
+    local version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("GearSetImprover", "Version")) or (GetAddOnMetadata and GetAddOnMetadata("GearSetImprover", "Version")) or "1.6.0"
     local title = content:CreateFontString(nil, "ARTWORK")
     title:SetPoint("TOPLEFT", 16, -16)
     GSI_UI:ApplyFont(title, "TITLE")
@@ -520,9 +520,47 @@ function GSI_UI:RegisterBlizzardOptions()
     end)
     panel.cbMerchantOverlay = merchantOverlayCheck
 
+    local curDEWarn = (GearSetImproverDB and GearSetImproverDB.deValueWarning ~= false)
+    local deWarnCheck = CreateFrame("CheckButton", "GSI_BlizzDEValueWarningCheck", content, "UICheckButtonTemplate")
+    deWarnCheck:SetPoint("TOPLEFT", merchantOverlayCheck, "BOTTOMLEFT", 0, -4)
+    if GSI_UI and GSI_UI.SkinCheckbox then GSI_UI:SkinCheckbox(deWarnCheck) end
+    deWarnCheck.text = deWarnCheck:CreateFontString(nil, "OVERLAY")
+    GSI_UI:ApplyFont(deWarnCheck.text, "BODY")
+    AnchorBlizzCheckLabel(deWarnCheck, L["Warn before disenchanting if DE value is below Vendor or AH price"])
+    deWarnCheck:SetChecked(curDEWarn)
+    deWarnCheck:SetScript("OnClick", function(selfBtn)
+        local isChecked = selfBtn:GetChecked() and true or false
+        if GSI_UI and GSI_UI.SetDEValueWarning then
+            GSI_UI:SetDEValueWarning(isChecked)
+        else
+            if not GearSetImproverDB then GearSetImproverDB = {} end
+            GearSetImproverDB.deValueWarning = isChecked
+        end
+    end)
+    panel.cbDEValueWarning = deWarnCheck
+
+    local curDEWarnBound = (GearSetImproverDB and GearSetImproverDB.deWarnSoulboundAH == true)
+    local deWarnBoundCheck = CreateFrame("CheckButton", "GSI_BlizzDEWarnSoulboundAHCheck", content, "UICheckButtonTemplate")
+    deWarnBoundCheck:SetPoint("TOPLEFT", deWarnCheck, "BOTTOMLEFT", 0, -4)
+    if GSI_UI and GSI_UI.SkinCheckbox then GSI_UI:SkinCheckbox(deWarnBoundCheck) end
+    deWarnBoundCheck.text = deWarnBoundCheck:CreateFontString(nil, "OVERLAY")
+    GSI_UI:ApplyFont(deWarnBoundCheck.text, "BODY")
+    AnchorBlizzCheckLabel(deWarnBoundCheck, L["Also compare Auction House price for Soulbound items"])
+    deWarnBoundCheck:SetChecked(curDEWarnBound)
+    deWarnBoundCheck:SetScript("OnClick", function(selfBtn)
+        local isChecked = selfBtn:GetChecked() and true or false
+        if GSI_UI and GSI_UI.SetDEWarnSoulboundAH then
+            GSI_UI:SetDEWarnSoulboundAH(isChecked)
+        else
+            if not GearSetImproverDB then GearSetImproverDB = {} end
+            GearSetImproverDB.deWarnSoulboundAH = isChecked
+        end
+    end)
+    panel.cbDEWarnSoulboundAH = deWarnBoundCheck
+
     -- Section: Upgrade Toast Notifications
     local toastHeader = content:CreateFontString(nil, "OVERLAY")
-    toastHeader:SetPoint("TOPLEFT", merchantOverlayCheck, "BOTTOMLEFT", 0, -14)
+    toastHeader:SetPoint("TOPLEFT", deWarnBoundCheck, "BOTTOMLEFT", 0, -14)
     GSI_UI:ApplyFont(toastHeader, "CARD_TITLE")
     AnchorBlizzLine(toastHeader, "LEFT", true)
     toastHeader:SetText(L["Upgrade Toast Notifications:"])
@@ -694,6 +732,8 @@ function GSI_UI:RegisterBlizzardOptions()
             whiteGearCheck:SetChecked(GearSetImproverDB.junkIncludeWhiteGear ~= false)
             unusableGearCheck:SetChecked(GearSetImproverDB.junkIncludeUnusableGear ~= false)
             merchantOverlayCheck:SetChecked(GearSetImproverDB.merchantOverlayEnabled ~= false)
+            deWarnCheck:SetChecked(GearSetImproverDB.deValueWarning ~= false)
+            deWarnBoundCheck:SetChecked(GearSetImproverDB.deWarnSoulboundAH == true)
 
             cbToastEnabled:SetChecked(GearSetImproverDB.enableUpgradeToast ~= false)
             cbToastBlink:SetChecked(GearSetImproverDB.toastBlink ~= false)

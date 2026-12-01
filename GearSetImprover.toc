@@ -17,7 +17,7 @@
 ## SavedVariables: GearSetImproverDB, GearSetImproverLog
 ## IconTexture: Interface\AddOns\GearSetImprover\Textures\icon.png
 ## AddonCompartmentFunc: GearSetImprover_OnAddonCompartmentClick
-## OptionalDeps: Ace3, EllesmereUI
+## OptionalDeps: Ace3, EllesmereUI, simple-disenchant-tooltip, Blackthornes_TS, TradeSkillMaster, Auctionizer, Auctionator
 
 Libs\LibStub\LibStub.lua
 Libs\LibForeverItemData-1.0\LibForeverItemData-1.0.xml
@@ -30,6 +30,11 @@ Locales\ruRU\Window.lua
 Locales\ruRU\Bags.lua
 Locales\ruRU\Scores.lua
 Locales\ruRU\Strings.lua
+Locales\deDE\Macros.lua
+Locales\deDE\Settings.lua
+Locales\deDE\Window.lua
+Locales\deDE\Bags.lua
+Locales\deDE\Scores.lua
 Locales\deDE\Strings.lua
 Locales\frFR\Strings.lua
 Locales\esES\Strings.lua

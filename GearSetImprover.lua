@@ -50,6 +50,8 @@ local DB_DEFAULTS = {
     ignoreEnchants          = true,       -- Ignore item enchants in item scores and comparisons by default
     enabledSpellSchools     = {},         -- Checkbox state for magic school spell power per specKey
     merchantOverlayEnabled  = true,       -- Show item score overlays on vendor/merchant icons
+    deValueWarning          = true,       -- Warn before disenchanting if DE value < Vendor or AH price
+    deWarnSoulboundAH       = false,      -- Also compare AH price on Soulbound items when disenchanting
 }
 
 -- ---------------------------------------------------------------
@@ -126,6 +128,8 @@ local function InitDB()
         GSI_Config.JunkThreshold = GearSetImproverDB.junkThreshold
         GSI_Config.IgnoreEnchants = GearSetImproverDB.ignoreEnchants
         GSI_Config.MerchantOverlayEnabled = (GearSetImproverDB.merchantOverlayEnabled ~= false)
+        GSI_Config.DEValueWarning = (GearSetImproverDB.deValueWarning ~= false)
+        GSI_Config.DEWarnSoulboundAH = (GearSetImproverDB.deWarnSoulboundAH == true)
     end
 end
 

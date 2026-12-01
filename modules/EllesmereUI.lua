@@ -238,6 +238,24 @@ local function BuildGeneral(pageName, parent, yOffset)
                 end
                 SyncJunkTab()
             end, L["A window docked to the merchant with the Clean-up list and 'Sell All'."]); y = y - h
+        _, h = W:Toggle(parent, L["Warn when disenchant value is lower"], y,
+            function() return Flag("deValueWarning", true) end,
+            function(v)
+                if GSI_UI and GSI_UI.SetDEValueWarning then
+                    GSI_UI:SetDEValueWarning(v and true or false)
+                else
+                    DB().deValueWarning = v and true or false
+                end
+            end, L["Uses Simple Disenchant Tooltip (plus TSM/Auctionizer) to warn before disenchanting if expected value is below Vendor or AH price."]); y = y - h
+        _, h = W:Toggle(parent, L["Compare AH price on Soulbound items too"], y,
+            function() return Flag("deWarnSoulboundAH", false) end,
+            function(v)
+                if GSI_UI and GSI_UI.SetDEWarnSoulboundAH then
+                    GSI_UI:SetDEWarnSoulboundAH(v and true or false)
+                else
+                    DB().deWarnSoulboundAH = v and true or false
+                end
+            end, L["Unbound (BoE) items always compare against AH prices. Enable this to also compare AH prices on Soulbound items."]); y = y - h
     end
     return math.abs(y)
 end

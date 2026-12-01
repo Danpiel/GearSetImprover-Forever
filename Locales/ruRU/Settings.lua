@@ -255,3 +255,15 @@ GSI_AddTranslations("ruRU", {
     ["Ignore item level requirements (items above your level count as usable)"] = "Игнорировать требование уровня (предметы выше вашего уровня считаются доступными)",
     ["Items above your level count as usable: Best in Bag and its Equip buttons offer them, and upgrade toasts show them however far above your level they are. The game decides whether one can be put on; an item it refuses goes back to the bag. Tooltips and Clean-up always compare them."] = "Предметы выше вашего уровня считаются доступными: «Лучшее в сумках» и его кнопки «Надеть» предлагают их, а уведомления об улучшениях показываются, на сколько бы уровней выше они ни были. Можно ли надеть предмет, решает игра; если она откажет, предмет вернётся в сумку. Подсказки и «Очистка» сравнивают такие предметы всегда.",
 })
+
+-- Disenchant Value Warning settings
+GSI_AddTranslations("ruRU", {
+    ["Disenchant Value Warning"] = "Предупреждение о цене распыления",
+    ["Warn before disenchanting if DE value is below Vendor or AH price"] = "Предупреждать перед распылением, если цена ниже торговца или аукциона",
+    ["Also compare Auction House price for Soulbound items"] = "Также сравнивать цену аукциона для персональных предметов",
+    ["Uses Simple Disenchant Tooltip (plus TSM/Auctionizer/Auctionator) to warn before disenchanting if the expected material value is lower than Vendor or Auction House price."] = "Использует Simple Disenchant Tooltip (а также TSM/Auctionizer/Auctionator), чтобы предупредить перед распылением, если ожидаемая стоимость материалов ниже цены торговца или аукциона.",
+    ["Warn when disenchant value is lower"] = "Предупреждать, если распыление невыгодно",
+    ["Uses Simple Disenchant Tooltip (plus TSM/Auctionizer) to warn before disenchanting if expected value is below Vendor or AH price."] = "Использует Simple Disenchant Tooltip (и TSM/Auctionizer), чтобы предупредить перед распылением, если ожидаемая стоимость ниже цены торговца или аукциона.",
+    ["Compare AH price on Soulbound items too"] = "Сравнивать цену аукциона и для персональных",
+    ["Unbound (BoE) items always compare against AH prices. Enable this to also compare AH prices on Soulbound items."] = "Неперсональные (BoE) предметы всегда сравниваются с аукционом. Включите, чтобы сравнивать и персональные предметы.",
+})

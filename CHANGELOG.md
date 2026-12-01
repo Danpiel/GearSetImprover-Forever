@@ -2,6 +2,8 @@
 
 ### Recommendations, Ratings on Item Icons, Every Language, Trinkets Scored
 
+Built on v1.5.4: everything in 1.5.2-1.5.4 (Disenchant Value Warning, German language pack) is included.
+
 * **Recommendations tab:** per slot, the gear you can get in WoW Forever that beats what you wear, scored by GSI for your spec (gain and %), with where it comes from: boss and dungeon, quest, vendor, crafting, reputation standing, PvP. Filters for the source and the required level (yours, up to 5 above, any). Only what Forever has: the classic raids it has not opened (Molten Core, Blackwing Lair, Zul'Gurub, Ahn'Qiraj, Naxxramas) are left out; loot of the raids opening on 9 December 2026 is marked with the date and can be hidden. Hover for the item and all its sources; Shift-click links it, Ctrl-click tries it on. The catalog (LibForeverItemData `Data/Catalog.lua`) comes from wowsims/forever.
   - Trinkets are ranked by Wowhead's WoW Forever Best in Slot guide of the spec GSI scores for: the guide's trinkets first, by tier (BiS, Great, Good, situational) and in its order, then the rest by GSI gain; the row shows the tier, the tooltip the place in the guide. The lists (all 28 guides, Feral DPS and tank apart) are in LibForeverTrinketData `Data/BiS.lua`, built by `tools/forever-data/bis.js`.
 
@@ -14,6 +16,43 @@
   - Item stats no longer depend on the client language: stats the game's API leaves out (spell power, hit, crit, MP5, resistances, ...) come by item ID from LibForeverItemData (wowsims data) where the tooltip text cannot be read.
 * **Trinkets are scored:** their Equip stats plus Use and proc effects (stats, damage, healing, absorbs, mana, extra attacks), from the new LibForeverTrinketData library; where wowsims has simmed a trinket for your spec, its simmed DPS is used.
 * **Feral Combat skill** ("Increased Feral Combat +1", Shaper's Terrace gear) counts as weapon skill for Feral Cat and Bear.
+
+---
+
+# GearSetImprover Forever v1.5.4
+
+### Full German (`deDE`) Language Pack
+
+* **German (`deDE`) Localization (`Locales/deDE/`):**
+  - Added complete German translations across `Bags.lua`, `Macros.lua`, `Scores.lua`, `Settings.lua`, and `Window.lua`, covering the main window, tabs, tooltips, stat & specialization names, macro manager, settings (GSI, Blizzard Options, EllesmereUI), upgrade toasts, and Disenchant Value Warnings.
+  - Added localized `Notes-deDE` metadata in `GearSetImprover.toc`.
+
+---
+
+# GearSetImprover Forever v1.5.3
+
+### English Consistency & Localization Cleanup
+
+* **Consistent English Default UI (`Locales/Locales.lua`):** Removed partial `deDE` translation overrides so all new Disenchant Value Warning strings remain in English on non-Russian clients until a complete `deDE` language pack is added.
+* **Complete Russian (`ruRU`) Settings & Changelog (`Locales/ruRU/Settings.lua`, `Locales/ruRU/Window.lua`):** Added Russian translations for the new Disenchant Value Warning settings and changelog entries.
+
+---
+
+# GearSetImprover Forever v1.5.2
+
+### Disenchant Value Warning, Multi-Database AH Pricing & Bag Protection
+
+* **Disenchant Value Protection & Confirmation Modal (`JunkTab.lua`):**
+  - Prevents accidentally disenchanting items whose expected material value is lower than their **Vendor sell price** or **Auction House price**.
+  - Displays a side-by-side price comparison popup (`GSI_DEWarningModal`) with 1-click **Disenchant Anyway** (`SecureActionButtonTemplate`), **Skip Item**, and **Lock Item** actions.
+* **Simple Disenchant Tooltip & Multi-Database Price Support:**
+  - Integrates with **Simple Disenchant Tooltip** for expected disenchant outcomes (including locale-safe numeric `classID` armor/weapon classification for non-English clients).
+  - Automatically queries **TradeSkillMaster (TSM)**, **Auctionizer**, **Auctionator**, and **Blackthornes Tradeskills (`Blackthornes_TS`)** (with random-suffix item link support and WoW Forever tooltip vendor sell price resolution).
+* **Every Disenchant Workflow Covered (`JunkTab.lua`, `TooltipHook.lua`):**
+  - Protects Clean-up per-item buttons (`! Disenchant` visual badge), batch Clean-up & Merchant `DE` buttons, the `GSI: DE Clean` action bar macro, and **direct Spellbook/Actionbar Disenchant clicks in bags** (`GSI_BagDisenchantGuard`).
+  - Appends a live **`! Do not disenchant`** value-loss indicator to item tooltips when hovering affected items.
+* **Configurable Settings & Localization (`UI_Tab_Settings.lua`, `UI_BlizzardOptions.lua`, `EllesmereUI.lua`, `Locales/`):**
+  - Toggleable in GSI Settings, Blizzard AddOn Options, and EllesmereUI (including optional AH price comparison on Soulbound items), with English default text and Russian (`ruRU`) localization.
 
 ---
 

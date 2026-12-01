@@ -220,6 +220,7 @@ local boldLines = setmetatable({}, { __mode = "k" })
 -- this plus one point, so it cannot grow when a restore was missed.
 local baseFonts = setmetatable({}, { __mode = "k" })
 local clearHooked = setmetatable({}, { __mode = "k" })
+local deWarnTipShown = setmetatable({}, { __mode = "k" })
 
 local function RestoreFont(fs)
     local base = baseFonts[fs]
@@ -234,6 +235,7 @@ local function RestoreFont(fs)
 end
 
 local function RestoreFonts(tip)
+    deWarnTipShown[tip] = nil
     local list = boldLines[tip]
     if not list then return end
     boldLines[tip] = nil
@@ -313,7 +315,71 @@ local function ModeShort(mode)
     return MODE_SHORT[m:upper()] or m
 end
 
-local function AppendScoreToTooltip(tooltip, itemLink)
+local function ResolveBagSlotFromOwner(tooltip, itemLink)
+    local owner = tooltip and tooltip.GetOwner and tooltip:GetOwner()
+    if not owner or type(owner) ~= "table" then return nil, nil end
+    local b = owner.bagID or (owner.GetBagID and owner:GetBagID())
+    local s = owner.slotID or (owner.GetSlotID and owner:GetSlotID()) or (owner.GetID and owner:GetID())
+    if type(b) == "number" and type(s) == "number" and b >= 0 and s >= 1 then
+        local bagLink = nil
+        if C_Container and C_Container.GetContainerItemLink then
+            local ok, l = pcall(C_Container.GetContainerItemLink, b, s)
+            if ok then bagLink = l end
+        elseif GetContainerItemLink then
+            local ok, l = pcall(GetContainerItemLink, b, s)
+            if ok then bagLink = l end
+        end
+        if bagLink and bagLink == itemLink then
+            return b, s
+        end
+    end
+    return nil, nil
+end
+
+local function AppendDisenchantWarningToTooltip(tooltip, itemLink, bagID, slotID, isEquippedSlot, isShoppingTip)
+    if not tooltip or not itemLink or isEquippedSlot == true or isShoppingTip then return end
+    local db = GearSetImproverDB
+    if not db or db.enabled == false or db.deValueWarning == false then return end
+    if not (GSI_UI and GSI_UI.EvaluateDisenchantValue and GSI_UI.FormatCopperMoney) then return end
+    if deWarnTipShown[tooltip] == itemLink then return end
+
+    local _, _, quality, _, _, _, _, _, equipLoc = GetItemInfo(itemLink)
+    if not quality or quality < 2 then return end
+    if not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_NON_EQUIP"
+       or equipLoc == "INVTYPE_BAG" or equipLoc == "INVTYPE_BODY" or equipLoc == "INVTYPE_TABARD" then
+        return
+    end
+
+    if bagID == nil or slotID == nil then
+        bagID, slotID = ResolveBagSlotFromOwner(tooltip, itemLink)
+    end
+
+    local eval = GSI_UI:EvaluateDisenchantValue(itemLink, bagID, slotID)
+    if eval and eval.isWarning then
+        deWarnTipShown[tooltip] = itemLink
+        local deTxt = GSI_UI.FormatCopperMoney(eval.deValue)
+        local betterLabel
+        if eval.warnAH and eval.effectiveAhPrice and (not eval.warnVendor or eval.effectiveAhPrice >= eval.vendorPrice) then
+            betterLabel = string.format(L["AH %s > DE %s"], GSI_UI.FormatCopperMoney(eval.effectiveAhPrice), deTxt)
+        else
+            betterLabel = string.format(L["Vendor %s > DE %s"], GSI_UI.FormatCopperMoney(eval.vendorPrice), deTxt)
+        end
+        local isDeCursor = (SpellIsTargeting and SpellIsTargeting() and IsCurrentSpell and IsCurrentSpell(13262)) and true or false
+        AddOwnLine(tooltip, L["|cffff5544! Do not disenchant|r"], 1, 0.33, 0.27, nil, isDeCursor, "|cff40ff9e" .. betterLabel .. "|r")
+        tooltip:Show()
+
+        if bagID ~= nil and slotID ~= nil and GSI_UI.ShouldWarnBeforeDisenchant and GSI_UI.ArmBagDisenchantGuard then
+            local itemObj = { link = itemLink, bagID = bagID, slotID = slotID, quality = quality }
+            local shouldBlock, freshEval = GSI_UI.ShouldWarnBeforeDisenchant(itemObj)
+            if shouldBlock then
+                local owner = tooltip.GetOwner and tooltip:GetOwner()
+                GSI_UI:ArmBagDisenchantGuard(owner, itemObj, freshEval or eval)
+            end
+        end
+    end
+end
+
+local function AppendScoreToTooltip(tooltip, itemLink, bagID, slotID, isEquippedSlot)
     local cachedLines = nil
     local shouldCache = true
 
@@ -375,6 +441,7 @@ local function AppendScoreToTooltip(tooltip, itemLink)
                     end
                 end
                 tooltip:Show()
+                AppendDisenchantWarningToTooltip(tooltip, itemLink, bagID, slotID, isEquippedSlot, isShoppingTip)
                 return
             end
         end
@@ -856,6 +923,7 @@ local function AppendScoreToTooltip(tooltip, itemLink)
         if addedAnyScore then
             tooltip:Show()
         end
+        AppendDisenchantWarningToTooltip(tooltip, itemLink, bagID, slotID, isEquippedSlot, isShoppingTip)
     end)
 
     if not okTotal then
@@ -956,7 +1024,18 @@ function GSI_TooltipHook:Initialize()
             end
 
             if link then
-                AppendScoreToTooltip(tooltip, link)
+                local bagID, slotID, isEquippedSlot
+                if data.guid and C_Item and C_Item.GetItemLocation then
+                    local okLoc, loc = pcall(C_Item.GetItemLocation, data.guid)
+                    if okLoc and loc then
+                        if loc.IsEquipmentSlot and loc:IsEquipmentSlot() then
+                            isEquippedSlot = true
+                        elseif loc.IsBagAndSlot and loc:IsBagAndSlot() then
+                            bagID, slotID = loc:GetBagAndSlot()
+                        end
+                    end
+                end
+                AppendScoreToTooltip(tooltip, link, bagID, slotID, isEquippedSlot)
             end
         end)
     end
