@@ -279,7 +279,6 @@ local function CycleButton(parent, width, values, get, set, tip)
         return values[1][2]
     end
     function b:Refresh()
-        GSI_UI:SkinButton(self, Label(), "SECONDARY")
         self:SetText(Label())
     end
     b:SetScript("OnClick", function(self, mouse)
@@ -296,6 +295,7 @@ local function CycleButton(parent, width, values, get, set, tip)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    GSI_UI:SkinButton(b, Label(), "SECONDARY")
     b:Refresh()
     return b
 end

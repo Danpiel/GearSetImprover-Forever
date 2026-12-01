@@ -279,7 +279,7 @@ local function LayArrows(o, size, leftward)
     for i = 2, MAX_ARROWS do
         local a = o.arrows[i]
         if not a then
-            a = o:CreateTexture(nil, "OVERLAY", nil, 6 + i - 1)
+            a = o:CreateTexture(nil, "OVERLAY", nil, math.min(7, 4 + i - 1))
             a:Hide()
             o.arrows[i] = a
         end
@@ -328,7 +328,7 @@ local function GetOverlay(button)
     o = CreateFrame("Frame", nil, button)
     o:SetAllPoints(button.icon or button.Icon or button)
     o:SetFrameLevel((button:GetFrameLevel() or 1) + 6)
-    o.arrow = o:CreateTexture(nil, "OVERLAY", nil, 6)
+    o.arrow = o:CreateTexture(nil, "OVERLAY", nil, 4)
     o.text = o:CreateFontString(nil, "OVERLAY")
     o.text:SetShadowOffset(1, -1)
     o.text:SetShadowColor(0, 0, 0, 1)
@@ -580,7 +580,7 @@ PaintEUI = function(btn, link, bag)
         o = CreateFrame("Frame", nil, host)
         o:SetAllPoints(host)
         o:SetFrameLevel(host:GetFrameLevel() + 2)
-        o.arrow = o:CreateTexture(nil, "OVERLAY", nil, 6)
+        o.arrow = o:CreateTexture(nil, "OVERLAY", nil, 4)
         o.text = o:CreateFontString(nil, "OVERLAY")
         o.text:SetShadowOffset(1, -1)
         o.text:SetShadowColor(0, 0, 0, 1)
