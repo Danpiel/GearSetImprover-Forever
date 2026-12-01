@@ -311,6 +311,13 @@ GSI_AddTranslations("ruRU", {
     ["|cff00ff00Modular:|r Split |cffffffffProfiles_v2_2|r into |cffffffffmodules/profiles/|r and extracted |cffffffffTooltipScanner|r, |cffffffffCapMath|r, |cffffffffEquipManager|r, |cffffffffSpecSets|r, and |cffffffffMacroPresets|r."] = "|cff00ff00Модули:|r |cffffffffProfiles_v2_2|r разделён на |cffffffffmodules/profiles/|r, вынесены |cffffffffTooltipScanner|r, |cffffffffCapMath|r, |cffffffffEquipManager|r, |cffffffffSpecSets|r и |cffffffffMacroPresets|r.",
 })
 
+-- v1.6.1 what's new
+GSI_AddTranslations("ruRU", {
+    ["|cffffcc00Version 1.6.1 (Disenchant Guard on WoW Forever, Dropdown and Taint Fixes)|r"] = "|cffffcc00Версия 1.6.1 (защита от распыления на WoW Forever, исправления меню и taint)|r",
+    ["|cff00ff00Fix:|r The Disenchant Value Warning now catches a Disenchant click on a bag item on WoW Forever."] = "|cff00ff00Исправлено:|r предупреждение о цене распыления теперь перехватывает распыление предмета в сумке на WoW Forever.",
+    ["|cff00ff00Fix:|r The spec and mode dropdowns close when you click beside them; the disenchant warning window no longer taints Blizzard code."] = "|cff00ff00Исправлено:|r меню специализации и режима закрываются щелчком мимо них; окно предупреждения о распылении больше не портит (taint) код Blizzard.",
+})
+
 -- v1.6.0 what's new
 GSI_AddTranslations("ruRU", {
     ["|cffffcc00Version 1.6.0 (Recommendations, Ratings on Item Icons, Every Language, Trinkets Scored)|r"] = "|cffffcc00Версия 1.6.0 (рекомендации, оценка на иконках, все языки, оценка аксессуаров)|r",
